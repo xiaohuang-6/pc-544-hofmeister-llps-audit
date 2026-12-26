@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""Full independent verification and 14-case tamper suite for PC-000544."""
+import argparse
+import gzip
+import hashlib
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+def sha256_bytes(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def run_verify(repo_dir, solver_bin, regenerate=False, ref_cache=None):
+    # 1. Verify archive_manifest.json SHA-256 integrity
+    am_path = os.path.join(repo_dir, "data", "archive_manifest.json")
+    with open(am_path) as f:
+        am = json.load(f)
+    for rel, info in am["files"].items():
+        p = os.path.join(repo_dir, rel)
+        if not os.path.isfile(p):
+            raise AssertionError(f"Missing archived file: {rel}")
+        b = open(p, "rb").read()
+        if rel.endswith(".gz"):
+            if sha256_bytes(b) != info["gz_sha256"] or len(b) != info["gz_bytes"]:
+                raise AssertionError(f"GZ SHA/size mismatch for {rel}")
+            raw = gzip.decompress(b)
+            if sha256_bytes(raw) != info["raw_sha256"] or len(raw) != info["raw_bytes"]:
+                raise AssertionError(f"Raw SHA/size mismatch for {rel}")
+        else:
+            if sha256_bytes(b) != info["sha256"] or len(b) != info["bytes"]:
+                raise AssertionError(f"SHA/size mismatch for {rel}")
+
+    # 2. Replay archive/solve.cpp PRNG via repaired ISO C++17 solve_fixed archive 4096
+    if ref_cache is not None and "rep_out" in ref_cache:
+        rep_out = ref_cache["rep_out"]
+    else:
+        rep_out = subprocess.check_output([solver_bin, "archive", "4096"], text=True)
+    rep_map = {}
+    for line in rep_out.splitlines():
+        toks = line.split()
+        sh, idx, seed = int(toks[0]), int(toks[1]), int(toks[2])
+        chi0, sel, hydr = float(toks[3]), float(toks[4]), float(toks[5])
+        ab = [(int(toks[6 + 2 * j]), int(toks[7 + 2 * j])) for j in range(41)]
+        rep_map[(sh, idx)] = (seed, chi0, sel, hydr, ab)
+    assert len(rep_map) == 2048
+
+    # 3. Audit all 4 archived JSON shards (2,048 replicas x 41 c = 83,968 rows)
+    total_rows = 0
+    exact_match_ab = 0
+    unresolved_b1 = 0
+    resolved_gt1 = 0
+    nonzero_a_b1 = 0
+    col4_ne1_b1 = 0
+    max_col4_dev_b1 = 0.0
+    max_chi0_trunc = 0.0
+    max_s_trunc = 0.0
+    max_h_trunc = 0.0
+    max_col4_trunc = 0.0
+    params_by_shard = [[], [], [], []]
+
+    for sh in range(4):
+        gz_path = os.path.join(repo_dir, "archive", f"results_{sh}.json.gz")
+        data = json.loads(gzip.decompress(open(gz_path, "rb").read()).decode("utf-8"))
+        assert data["pc"] == 544 and data["shard"] == sh and data["target"] == 512
+        assert len(data["replicas"]) == 512
+        for idx, rep in enumerate(data["replicas"]):
+            seed, chi0, sel, hydr, ab = rep_map[(sh, idx)]
+            if rep["seed"] != seed:
+                raise AssertionError(f"Seed mismatch sh={sh} idx={idx}")
+            max_chi0_trunc = max(max_chi0_trunc, abs(rep["chi0"] - chi0))
+            max_s_trunc = max(max_s_trunc, abs(rep["selectivity"] - sel))
+            max_h_trunc = max(max_h_trunc, abs(rep["interaction_shift"] - hydr))
+            params_by_shard[sh].append((chi0, sel, hydr))
+            if len(rep["coexistence"]) != 41:
+                raise AssertionError(f"Bad coexistence length sh={sh} idx={idx}")
+            for j, row in enumerate(rep["coexistence"]):
+                total_rows += 1
+                c_j, lo_j, hi_j, col4_j = row
+                a, b = ab[j]
+                lo_r, hi_r = a / 4096.0, b / 4096.0
+                c_r = 0.02 * j
+                if abs(c_j - c_r) > 1e-6:
+                    raise AssertionError(f"Bad c grid sh={sh} idx={idx} j={j}")
+                if abs(lo_j - lo_r) > 1e-5 or abs(hi_j - hi_r) > 1e-5:
+                    raise AssertionError(f"Hull mismatch sh={sh} idx={idx} j={j}")
+                exact_match_ab += 1
+                col4_r = math.exp(-sel * (hi_r - lo_r) - hydr * (hi_r * (1.0 - hi_r) - lo_r * (1.0 - lo_r)))
+                max_col4_trunc = max(max_col4_trunc, abs(col4_j - col4_r))
+                if b - a == 1:
+                    unresolved_b1 += 1
+                    if a != 0:
+                        nonzero_a_b1 += 1
+                    if abs(col4_j - 1.0) > 0.0:
+                        col4_ne1_b1 += 1
+                        max_col4_dev_b1 = max(max_col4_dev_b1, abs(col4_j - 1.0))
+                else:
+                    resolved_gt1 += 1
+    assert total_rows == 83968 and exact_match_ab == 83968
+
+    # 4. Run exact binodal solver on all 83,968 rows and count topologies
+    if ref_cache is not None and "ex_out" in ref_cache:
+        ex_out = ref_cache["ex_out"]
+    else:
+        ex_out = subprocess.check_output([solver_bin, "archive_exact"], text=True)
+    max_exact_res = 0.0
+    exact_sep_total = 0
+    topo_counts = {}
+    for line in ex_out.splitlines():
+        toks = line.split()
+        # sh i seed chi0 sel hydr (41 * (sep, x1, x2)) n_sep max_res
+        seps = [int(toks[6 + 3 * j]) for j in range(41)]
+        n_sep = int(toks[6 + 3 * 41])
+        mres = float(toks[6 + 3 * 41 + 1])
+        if mres > 1e-11:
+            raise AssertionError(f"Exact binodal residual too large: {mres}")
+        max_exact_res = max(max_exact_res, mres)
+        exact_sep_total += n_sep
+        rle = []
+        for sv in seps:
+            if not rle or rle[-1] != sv:
+                rle.append(sv)
+        key = "".join(str(v) for v in rle)
+        topo_counts[key] = topo_counts.get(key, 0) + 1
+
+    # 5. Convergence sweep m in {512, 4096, 16384, 32768}
+    if ref_cache is not None and "conv_out" in ref_cache:
+        conv_out = ref_cache["conv_out"]
+    else:
+        conv_out = subprocess.check_output([solver_bin, "converge", "512,4096,16384,32768"], text=True)
+    conv_rows = []
+    for line in conv_out.splitlines():
+        t = line.split()
+        conv_rows.append({
+            "m": int(t[0]),
+            "n_sep_exact": int(t[1]),
+            "n_resolved": int(t[2]),
+            "missed_true_gaps": int(t[3]),
+            "false_positives": int(t[4]),
+            "max_missed_w": float(t[5]),
+            "max_w_err": float(t[6]),
+            "mean_w_err": float(t[7]),
+            "max_ep_err": float(t[8]),
+        })
+    conv_by_m = {r["m"]: r for r in conv_rows}
+    assert conv_by_m[4096]["n_resolved"] == resolved_gt1
+    assert conv_by_m[4096]["n_sep_exact"] == exact_sep_total
+    assert conv_by_m[4096]["false_positives"] == 0
+    if not (conv_by_m[32768]["max_w_err"] < conv_by_m[16384]["max_w_err"] < conv_by_m[4096]["max_w_err"] < conv_by_m[512]["max_w_err"]):
+        raise AssertionError("Convergence monotonicity failed")
+
+    conv_path = os.path.join(repo_dir, "data", "convergence_summary.json")
+    if regenerate:
+        with open(conv_path, "w") as f:
+            json.dump({"problem": "PC-000544", "rows": conv_rows}, f, indent=2, sort_keys=True)
+            f.write("\n")
+    else:
+        saved_conv = json.load(open(conv_path))
+        if saved_conv["rows"] != conv_rows:
+            raise AssertionError("convergence_summary.json mismatch vs live recomputation")
+
+    # 6. Pairwise (s, h) reversal audit across all 4 shards (4 x 130,816 = 523,264 pairs)
+    total_pairs = 0
+    rev_pos = 0
+    rev_08 = 0
+    for sh in range(4):
+        ps = params_by_shard[sh]
+        n = len(ps)
+        for a in range(n):
+            _, sa, ha = ps[a]
+            for b in range(a + 1, n):
+                _, sb, hb = ps[b]
+                total_pairs += 1
+                ds = sa - sb
+                dh = ha - hb
+                if ds * dh < 0.0:
+                    rev_pos += 1
+                    if 0.0 < -ds / dh < 2.72:
+                        rev_08 += 1
+    assert total_pairs == 4 * (512 * 511 // 2)
+
+    # 7. Verify 90/110-dps Arb certifications deterministically
+    cert_path = os.path.join(repo_dir, "data", "arb_certs.json")
+    cert_script = os.path.join(repo_dir, "scripts", "certify_arb.py")
+    if regenerate:
+        subprocess.check_call([sys.executable, cert_script, cert_path])
+        certs = json.load(open(cert_path))
+    else:
+        if ref_cache is not None and "live_certs" in ref_cache:
+            live_certs = ref_cache["live_certs"]
+        else:
+            with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tf:
+                tmp_cert = tf.name
+            try:
+                subprocess.check_call([sys.executable, cert_script, tmp_cert])
+                live_certs = json.load(open(tmp_cert))
+            finally:
+                if os.path.exists(tmp_cert):
+                    os.unlink(tmp_cert)
+        certs = json.load(open(cert_path))
+        if live_certs != certs:
+            raise AssertionError("data/arb_certs.json mismatch vs live 130-dps Arb certification")
+
+    # 8. Cross-check C++ exact solver against Arb-certified critical points and binodals
+    max_cpp_vs_arb_crit = 0.0
+    for row in certs["thm1_critical_points"]:
+        out = subprocess.check_output([solver_bin, "point", str(row["N"]), row["c"], "0.0"], text=True).split()
+        xc_cpp, cc_cpp = float(out[1]), float(out[2])
+        xc_arb, cc_arb = float(row["xc"]), float(row["chic"])
+        max_cpp_vs_arb_crit = max(max_cpp_vs_arb_crit, abs(xc_cpp - xc_arb), abs(cc_cpp - cc_arb))
+    if max_cpp_vs_arb_crit > 1e-13:
+        raise AssertionError(f"C++ vs Arb critical point diff too large: {max_cpp_vs_arb_crit}")
+
+    max_cpp_vs_arb_bin = 0.0
+    for row in certs["thm1_binodals"]:
+        out = subprocess.check_output([solver_bin, "point", str(row["N"]), row["c"], row["chi_eff"]], text=True).split()
+        if int(out[0]) != 1:
+            raise AssertionError("C++ failed to detect separated binodal")
+        x1_cpp, x2_cpp, s_cpp = float(out[3]), float(out[4]), float(out[5])
+        x1_arb, x2_arb, s_arb = float(row["x_lo"]), float(row["x_hi"]), float(row["slope"])
+        max_cpp_vs_arb_bin = max(
+            max_cpp_vs_arb_bin,
+            abs(x1_cpp - x1_arb),
+            abs(x2_cpp - x2_arb),
+            abs(s_cpp - s_arb),
+        )
+    if max_cpp_vs_arb_bin > 1e-12:
+        raise AssertionError(f"C++ vs Arb binodal diff too large: {max_cpp_vs_arb_bin}")
+
+    # 9. Verify literature_audit.json schema and exact counts
+    lit = json.load(open(os.path.join(repo_dir, "data", "literature_audit.json")))
+    assert len(lit["sources"]) == 4
+    assert len(lit["verbatim_equation_and_prose_typos"]) == 7
+    assert len(certs["thm3_duan_wang"]["fig5_24_points"]) == 24
+    assert certs["thm3_sympy_gibbs_duhem"]["fh_fixed_residual"] == "0"
+    assert certs["thm3_sympy_gibbs_duhem"]["elec_fixed_residual"] == "0"
+    assert certs["thm3_sympy_gibbs_duhem"]["elec_paper_eq9b_nonzero"] is True
+
+    # Verify CLI guard on solve_fixed
+    bad = subprocess.run([solver_bin, "point", "-5", "0.1", "1.0"], capture_output=True)
+    if bad.returncode == 0:
+        raise AssertionError("solve_fixed failed to reject negative N")
+
+    # Summary JSON
+    c4096 = conv_by_m[4096]
+    c512 = conv_by_m[512]
+    c32768 = conv_by_m[32768]
+    summary = {
+        "archived_col4_dev_max_b1": f"{max_col4_dev_b1:.3e}",
+        "archived_col4_ne1_b1": col4_ne1_b1,
+        "archived_exact_hull_matches": exact_match_ab,
+        "archived_false_pos_4096": c4096["false_positives"],
+        "archived_max_chi0_trunc": f"{max_chi0_trunc:.3e}",
+        "archived_max_missed_w_4096": f"{c4096['max_missed_w']:.3e}",
+        "archived_max_w_err_4096": f"{c4096['max_w_err']:.3e}",
+        "archived_max_w_err_512": f"{c512['max_w_err']:.3e}",
+        "archived_max_w_err_32768": f"{c32768['max_w_err']:.3e}",
+        "archived_missed_true_gaps_4096": c4096["missed_true_gaps"],
+        "archived_missed_true_gaps_512": c512["missed_true_gaps"],
+        "archived_missed_true_gaps_32768": c32768["missed_true_gaps"],
+        "archived_nonzero_a_b1": nonzero_a_b1,
+        "archived_replicas": 2048,
+        "archived_resolved_gt1": resolved_gt1,
+        "archived_rows": total_rows,
+        "archived_unresolved_b1": unresolved_b1,
+        "claim_type": "partial_result",
+        "cpp_vs_arb_max_bin_diff": f"{max_cpp_vs_arb_bin:.3e}",
+        "cpp_vs_arb_max_crit_diff": f"{max_cpp_vs_arb_crit:.3e}",
+        "exact_max_binodal_res": f"{max_exact_res:.3e}",
+        "exact_separated_rows": exact_sep_total,
+        "exact_topologies": topo_counts,
+        "lit_dw_fig5_points": 24,
+        "lit_primary_sources": 4,
+        "lit_verbatim_typos": 7,
+        "problem": "PC-000544",
+        "thm1_arb_binodal_checks": len(certs["thm1_binodals"]),
+        "thm1_arb_crit_checks": len(certs["thm1_critical_points"]),
+        "thm1_max_binodal_res_ub": certs["thm1_max_binodal_res_ub"],
+        "thm1_max_crit_rad": certs["thm1_max_crit_rad"],
+        "thm2_pair_rev_08_count": rev_08,
+        "thm2_pair_rev_pos_count": rev_pos,
+        "thm2_pair_total": total_pairs,
+        "thm2_prob_exact_rational": certs["thm2_reversal"]["exact_prob_at_68_25_rational"],
+        "thm3_dw_eq10_flips_at_finite_phiC": sum(1 for r in certs["thm3_duan_wang"]["exact_binodal_slope_checks"] if r["sign_differs_from_eq10"]),
+        "thm3_gibbs_duhem_verified": True,
+        "thm3_lBS_298K_A": certs["thm3_duan_wang"]["lBS_298K_epsS80_A"][:10],
+    }
+    return summary
+
+
+def run_tamper_suite(repo_dir, solver_bin):
+    # Precompute deterministic solver/Arb reference outputs once from live binaries;
+    # each tampered repo copy is still freshly parsed and validated end-to-end.
+    ref_cache = {
+        "rep_out": subprocess.check_output([solver_bin, "archive", "4096"], text=True),
+        "ex_out": subprocess.check_output([solver_bin, "archive_exact"], text=True),
+        "conv_out": subprocess.check_output([solver_bin, "converge", "512,4096,16384,32768"], text=True),
+    }
+    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tf:
+        tmp_cert = tf.name
+    try:
+        subprocess.check_call([sys.executable, os.path.join(repo_dir, "scripts", "certify_arb.py"), tmp_cert])
+        ref_cache["live_certs"] = json.load(open(tmp_cert))
+    finally:
+        if os.path.exists(tmp_cert):
+            os.unlink(tmp_cert)
+
+    def copy_repo(dst):
+        shutil.copytree(repo_dir, dst, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+
+    def mutate_json(path, fn):
+        d = json.load(open(path))
+        fn(d)
+        with open(path, "w") as f:
+            json.dump(d, f)
+
+    def t_corrupt_archive_gz(d):
+        p = os.path.join(d, "archive", "results_0.json.gz")
+        b = bytearray(open(p, "rb").read())
+        b[len(b) // 2] ^= 0xFF
+        open(p, "wb").write(b)
+
+    def t_corrupt_archive_manifest_sha(d):
+        mutate_json(os.path.join(d, "data", "archive_manifest.json"),
+                    lambda j: j["files"]["archive/solve.cpp"].__setitem__("sha256", "0" * 64))
+
+    def t_missing_archive_file(d):
+        os.unlink(os.path.join(d, "archive", "results_3.json.gz"))
+
+    def t_corrupt_archived_json_val(d):
+        p = os.path.join(d, "archive", "results_1.json.gz")
+        raw = json.loads(gzip.decompress(open(p, "rb").read()).decode("utf-8"))
+        raw["replicas"][0]["coexistence"][0][2] += 0.01
+        new_raw = json.dumps(raw).encode("utf-8")
+        new_gz = gzip.compress(new_raw)
+        open(p, "wb").write(new_gz)
+        # Update manifest so payload check catches it!
+        mutate_json(os.path.join(d, "data", "archive_manifest.json"), lambda j: j["files"]["archive/results_1.json.gz"].update({
+            "gz_bytes": len(new_gz), "gz_sha256": sha256_bytes(new_gz),
+            "raw_bytes": len(new_raw), "raw_sha256": sha256_bytes(new_raw),
+        }))
+
+    def t_corrupt_archived_seed(d):
+        p = os.path.join(d, "archive", "results_2.json.gz")
+        raw = json.loads(gzip.decompress(open(p, "rb").read()).decode("utf-8"))
+        raw["replicas"][5]["seed"] += 1
+        new_raw = json.dumps(raw).encode("utf-8")
+        new_gz = gzip.compress(new_raw)
+        open(p, "wb").write(new_gz)
+        mutate_json(os.path.join(d, "data", "archive_manifest.json"), lambda j: j["files"]["archive/results_2.json.gz"].update({
+            "gz_bytes": len(new_gz), "gz_sha256": sha256_bytes(new_gz),
+            "raw_bytes": len(new_raw), "raw_sha256": sha256_bytes(new_raw),
+        }))
+
+    def t_corrupt_convergence_row(d):
+        mutate_json(os.path.join(d, "data", "convergence_summary.json"),
+                    lambda j: j["rows"][1].__setitem__("missed_true_gaps", 5))
+
+    def t_corrupt_convergence_false_pos(d):
+        mutate_json(os.path.join(d, "data", "convergence_summary.json"),
+                    lambda j: j["rows"][1].__setitem__("false_positives", 9))
+
+    def t_corrupt_arb_crit(d):
+        mutate_json(os.path.join(d, "data", "arb_certs.json"),
+                    lambda j: j["thm1_critical_points"][0].__setitem__("xc", "0.5"))
+
+    def t_corrupt_arb_binodal(d):
+        mutate_json(os.path.join(d, "data", "arb_certs.json"),
+                    lambda j: j["thm1_binodals"][0].__setitem__("width", "0.1"))
+
+    def t_corrupt_thm2_prob(d):
+        mutate_json(os.path.join(d, "data", "arb_certs.json"),
+                    lambda j: j["thm2_reversal"].__setitem__("exact_prob_at_68_25_rational", "1/2"))
+
+    def t_corrupt_thm3_lBS(d):
+        mutate_json(os.path.join(d, "data", "arb_certs.json"),
+                    lambda j: j["thm3_duan_wang"].__setitem__("lBS_298K_epsS80_A", "7.5"))
+
+    def t_corrupt_thm3_gibbs(d):
+        mutate_json(os.path.join(d, "data", "arb_certs.json"),
+                    lambda j: j["thm3_sympy_gibbs_duhem"].__setitem__("elec_fixed_residual", "1"))
+
+    def t_corrupt_lit_typo_count(d):
+        mutate_json(os.path.join(d, "data", "literature_audit.json"),
+                    lambda j: j["verbatim_equation_and_prose_typos"].pop())
+
+    def t_corrupt_solve_fixed_manifest(d):
+        mutate_json(os.path.join(d, "data", "archive_manifest.json"),
+                    lambda j: j["files"]["solve_fixed.cpp.gz"].__setitem__("raw_sha256", "a" * 64))
+
+    tests = [
+        ("corrupt_archive_gz", t_corrupt_archive_gz),
+        ("corrupt_archive_manifest_sha", t_corrupt_archive_manifest_sha),
+        ("missing_archive_file", t_missing_archive_file),
+        ("corrupt_archived_json_val_manifest_updated", t_corrupt_archived_json_val),
+        ("corrupt_archived_seed_manifest_updated", t_corrupt_archived_seed),
+        ("corrupt_convergence_missed_count", t_corrupt_convergence_row),
+        ("corrupt_convergence_false_pos", t_corrupt_convergence_false_pos),
+        ("corrupt_arb_critical_point", t_corrupt_arb_crit),
+        ("corrupt_arb_binodal_width", t_corrupt_arb_binodal),
+        ("corrupt_thm2_exact_prob", t_corrupt_thm2_prob),
+        ("corrupt_thm3_lBS_constant", t_corrupt_thm3_lBS),
+        ("corrupt_thm3_gibbs_duhem_flag", t_corrupt_thm3_gibbs),
+        ("corrupt_lit_typo_count", t_corrupt_lit_typo_count),
+        ("corrupt_solve_fixed_manifest_sha", t_corrupt_solve_fixed_manifest),
+    ]
+    rejected = 0
+    for name, fn in tests:
+        with tempfile.TemporaryDirectory() as td:
+            dst = os.path.join(td, "repo")
+            copy_repo(dst)
+            fn(dst)
+            try:
+                run_verify(dst, solver_bin, regenerate=False, ref_cache=ref_cache)
+                print(f"TAMPER_LEAK: {name}", file=sys.stderr)
+            except Exception:
+                rejected += 1
+    return rejected, len(tests)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--repo", required=True)
+    ap.add_argument("--solver", required=True)
+    ap.add_argument("--regenerate", action="store_true")
+    ap.add_argument("--tamper", action="store_true")
+    args = ap.parse_args()
+
+    if args.tamper:
+        rej, tot = run_tamper_suite(args.repo, args.solver)
+        print(f"TAMPER_TESTS_REJECTED={rej}/{tot}")
+        if rej != tot:
+            sys.exit(1)
+        return
+
+    summary = run_verify(args.repo, args.solver, regenerate=args.regenerate)
+    print("PC-000544 VERIFICATION PASSED")
+    print("SUMMARY_JSON=" + json.dumps(summary, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

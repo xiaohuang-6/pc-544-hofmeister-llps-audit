@@ -1,0 +1,65 @@
+{
+  "id": "PC-000544",
+  "no": 544,
+  "title": "Predicting Hofmeister effects in aqueous protein solutions",
+  "summary": "Can a microscopic theory predict how swapping salts shifts protein solution phase separation, including reversals of the salt ranking, across different proteins?",
+  "statement": "Replacing one salt with another whose ions have the same valences, at fixed ionic strength, can change how an aqueous protein solution partitions into a protein-rich liquid and a dilute liquid. The ranking of salts by their effect on solubility is called a Hofmeister series, and its direction can change with salt concentration or protein chemistry. Can a microscopic theory use ion hydration, ion\u2013protein interactions and protein properties to predict the direction and magnitude of the shifts in the phase boundary, including when the ranking reverses, across different proteins?",
+  "field": "soft_matter",
+  "sub": "colloids-and-electrolytes",
+  "also": [
+    "statistical",
+    "biophysics"
+  ],
+  "tags": [
+    "electrolyte thermodynamics",
+    "protein phase separation",
+    "ion solvation"
+  ],
+  "type": "computational_prediction",
+  "status": "partially_resolved",
+  "recently_solved": false,
+  "year": 2022,
+  "evidence": "E3",
+  "tier": "research_frontier",
+  "checked": "2026-11-29",
+  "sources": [
+    {
+      "venue": "Physical Chemistry Chemical Physics",
+      "year": 2022,
+      "url": "https://researchnow-admin.flinders.edu.au/ws/portalfiles/portal/53781841/Gregory_Understanding_P2022.pdf",
+      "role": "posed"
+    },
+    {
+      "title": "A Unified Description of Salt Effects on the Liquid\u2013Liquid Phase Separation of Proteins - PMC",
+      "venue": "ACS Central Science",
+      "year": 2024,
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10906038/",
+      "role": "progress"
+    },
+    {
+      "title": "Mechanisms of Hofmeister ion effects on protein properties and their applications in food protein processing: A review - PMC",
+      "venue": "Food Chemistry: X",
+      "year": 2026,
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13782004/",
+      "role": "restated as open"
+    }
+  ],
+  "verification": "expert",
+  "still_open": "Can a microscopic theory use ion hydration, ion\u2013protein interactions and protein properties to predict the direction and magnitude of the shifts in the phase boundary, including when the ranking reverses, across different proteins?",
+  "still_open_source": {
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13782004/",
+    "locator": "\u00a74.1, Computational prediction and AI-guided protein formulation"
+  },
+  "settled": [
+    {
+      "text": "Predicts nonmonotonic salt dependence and rank reversal for several data sets using a coarse-grained self-consistent field model.",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10906038/",
+      "locator": ""
+    },
+    {
+      "text": "Explains salt-dependent reentrant phase separation for modeled nearly uncharged disordered proteins, with simulations and statistical mechanics.",
+      "url": "https://www.nature.com/articles/s42004-026-02011-9",
+      "locator": ""
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+{
+  "claim_type": "partial_result",
+  "files": {
+    "LICENSE": {
+      "bytes": 838,
+      "sha256": "4a42515bf42af4b1f2e8d9e250b4f88da782324bee98d83fd3ec1e4a97dfd816"
+    },
+    "README.md": {
+      "bytes": 3725,
+      "sha256": "242215c0a80ddfa318d86137698245b15e2e491f806444e9c46345a1ae00b80d"
+    },
+    "archive/README.md": {
+      "bytes": 1000,
+      "sha256": "f08d2a52b11aa29827792e4a1aa1ff989d56e10a88309192caba1d3b576bc62a"
+    },
+    "archive/problem.json": {
+      "bytes": 3142,
+      "sha256": "fa147ccf78df3a212874b651090449973a6a8f9080a5da3b65631422f4b1cc7a"
+    },
+    "archive/results_0.json.gz": {
+      "bytes": 126183,
+      "sha256": "09ced6eb5a51f7c2441ab6e9053cdf9918a16638640cc8daf131d714174c9fe5"
+    },
+    "archive/results_1.json.gz": {
+      "bytes": 145046,
+      "sha256": "6c89e1868674ad5429d72840731e3680f2dc589c514c33e3233d9591fa7148f2"
+    },
+    "archive/results_2.json.gz": {
+      "bytes": 146102,
+      "sha256": "187458cc3edbada85db5518340dce726ec866794134b63facbc8e760fdb20d3c"
+    },
+    "archive/results_3.json.gz": {
+      "bytes": 148151,
+      "sha256": "96ab6cb7458b5d87a0a88bb1c5aaeeef44f9907f0c7edf02073d8e4b9e22df87"
+    },
+    "archive/solve.cpp": {
+      "bytes": 6488,
+      "sha256": "546062b5e84fca74a03a7615c4dd53e87b83ce4254403c4d47c3b1842b0e2393"
+    },
+    "check_output.txt": {
+      "bytes": 1390,
+      "sha256": "2cb5ed10ab28bd8ea5964b94bf341e85d932a9919d0e8ca901f487c2dc806561"
+    },
+    "data/arb_certs.json": {
+      "bytes": 19028,
+      "sha256": "4704453158ed2a442c3061876786844c7f9d5e11e38a99b44f569f8825ab746d"
+    },
+    "data/archive_manifest.json": {
+      "bytes": 2018,
+      "sha256": "d35c74ef38e2eef684e8c72c1c88a8664dcb38bf62f9da6cf8ae780c938ec6c9"
+    },
+    "data/convergence_summary.json": {
+      "bytes": 1232,
+      "sha256": "058b4ad5ac0d7427cbac1b1792d898857d0e6ffc09ba2e95dafd819535165c85"
+    },
+    "data/literature_audit.json": {
+      "bytes": 4660,
+      "sha256": "9ac015830b3eb27fc5a713930da9ae366ff2b5be500428dbcb8669e5f97ddd67"
+    },
+    "log.md": {
+      "bytes": 2579,
+      "sha256": "7671dd57c7093da68eb47a57eac3a99aae5d32b55861f3130c90db3d73b3bee3"
+    },
+    "proof.md": {
+      "bytes": 27024,
+      "sha256": "728efc774eeb09e1c39a66a46bf255f0c7cb16e2b4c30d3c9b2a68132781db6c"
+    },
+    "scripts/certify_arb.py": {
+      "bytes": 22877,
+      "sha256": "4ee7c115315e6d08de7ef8c2cbb555354c40673cfb8940018a76c5a88e5f2c27"
+    },
+    "scripts/verify_all.py": {
+      "bytes": 20000,
+      "sha256": "3bbd11eb3fa732409dde1c467ce3e235aaa52129e91360d0bd75f4bcf71842d5"
+    },
+    "solve_fixed.cpp.gz": {
+      "bytes": 4926,
+      "sha256": "4632d16476f78c2702f39edce5dde208473cc0791ee4502400668c287224f75f"
+    },
+    "trace/events.jsonl": {
+      "bytes": 2489,
+      "sha256": "acc053a86a92f2955cbd45b448a36f587f40c0589c255e1d26f9fd656f46cd1a"
+    },
+    "verify.sh": {
+      "bytes": 583,
+      "sha256": "cc1a454f0ebd3b99370cb6519f9efd919b2a7f95094fa2d9230e94c6b90a9fd0"
+    }
+  },
+  "license_code": "Apache-2.0",
+  "license_text_data": "CC-BY-4.0",
+  "problem": "PC-000544",
+  "summary": {
+    "archived_col4_dev_max_b1": "9.490e-04",
+    "archived_col4_ne1_b1": 47421,
+    "archived_exact_hull_matches": 83968,
+    "archived_false_pos_4096": 0,
+    "archived_max_chi0_trunc": "4.997e-06",
+    "archived_max_missed_w_4096": "0.000e+00",
+    "archived_max_w_err_32768": "3.382e-05",
+    "archived_max_w_err_4096": "2.788e-04",
+    "archived_max_w_err_512": "2.217e-03",
+    "archived_missed_true_gaps_32768": 0,
+    "archived_missed_true_gaps_4096": 0,
+    "archived_missed_true_gaps_512": 0,
+    "archived_nonzero_a_b1": 0,
+    "archived_replicas": 2048,
+    "archived_resolved_gt1": 36162,
+    "archived_rows": 83968,
+    "archived_unresolved_b1": 47806,
+    "claim_type": "partial_result",
+    "cpp_vs_arb_max_bin_diff": "3.940e-13",
+    "cpp_vs_arb_max_crit_diff": "7.216e-16",
+    "exact_max_binodal_res": "2.781e-14",
+    "exact_separated_rows": 36162,
+    "exact_topologies": {
+      "0": 541,
+      "01": 257,
+      "010": 20,
+      "1": 480,
+      "10": 653,
+      "101": 97
+    },
+    "lit_dw_fig5_points": 24,
+    "lit_primary_sources": 4,
+    "lit_verbatim_typos": 7,
+    "problem": "PC-000544",
+    "thm1_arb_binodal_checks": 8,
+    "thm1_arb_crit_checks": 20,
+    "thm1_max_binodal_res_ub": "3.571e-88",
+    "thm1_max_crit_rad": "2.250e-92",
+    "thm2_pair_rev_08_count": 208286,
+    "thm2_pair_rev_pos_count": 267182,
+    "thm2_pair_total": 523264,
+    "thm2_prob_exact_rational": "21569/55488",
+    "thm3_dw_eq10_flips_at_finite_phiC": 1,
+    "thm3_gibbs_duhem_verified": true,
+    "thm3_lBS_298K_A": "7.00926790"
+  },
+  "tamper_tests_rejected": "14/14",
+  "title": "Predicting Hofmeister effects in aqueous protein solutions",
+  "verification_command": "PYTHONDONTWRITEBYTECODE=1 bash verify.sh"
+}

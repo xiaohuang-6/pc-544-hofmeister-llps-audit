@@ -1,0 +1,48 @@
+{
+  "files": {
+    "archive/README.md": {
+      "bytes": 1000,
+      "sha256": "f08d2a52b11aa29827792e4a1aa1ff989d56e10a88309192caba1d3b576bc62a"
+    },
+    "archive/problem.json": {
+      "bytes": 3142,
+      "sha256": "fa147ccf78df3a212874b651090449973a6a8f9080a5da3b65631422f4b1cc7a"
+    },
+    "archive/results_0.json.gz": {
+      "gz_bytes": 126183,
+      "gz_sha256": "09ced6eb5a51f7c2441ab6e9053cdf9918a16638640cc8daf131d714174c9fe5",
+      "raw_bytes": 691968,
+      "raw_sha256": "7f85fa510c4591a109270eaf5998a0c15eddf7674e8f95b798d600fd2de29acf"
+    },
+    "archive/results_1.json.gz": {
+      "gz_bytes": 145046,
+      "gz_sha256": "6c89e1868674ad5429d72840731e3680f2dc589c514c33e3233d9591fa7148f2",
+      "raw_bytes": 696766,
+      "raw_sha256": "4276379c3e795938d55d096009b33bf5ff9563c914bc2a05b7594b263099dd5b"
+    },
+    "archive/results_2.json.gz": {
+      "gz_bytes": 146102,
+      "gz_sha256": "187458cc3edbada85db5518340dce726ec866794134b63facbc8e760fdb20d3c",
+      "raw_bytes": 685338,
+      "raw_sha256": "da73e00839ed034f57c22f430e41f693ce92e33a6f16a36e2784fa186bd9182c"
+    },
+    "archive/results_3.json.gz": {
+      "gz_bytes": 148151,
+      "gz_sha256": "96ab6cb7458b5d87a0a88bb1c5aaeeef44f9907f0c7edf02073d8e4b9e22df87",
+      "raw_bytes": 670907,
+      "raw_sha256": "702f5a8a0e48cbb8611ba039eff57cbc44df7a088572e2bd9e8870d65f5d7871"
+    },
+    "archive/solve.cpp": {
+      "bytes": 6488,
+      "sha256": "546062b5e84fca74a03a7615c4dd53e87b83ce4254403c4d47c3b1842b0e2393"
+    },
+    "solve_fixed.cpp.gz": {
+      "gz_bytes": 4926,
+      "gz_sha256": "4632d16476f78c2702f39edce5dde208473cc0791ee4502400668c287224f75f",
+      "raw_bytes": 22510,
+      "raw_sha256": "637b51731c42a4a9e18f039944ec03ef7e69817604d0b52b15be23d709c0f97c"
+    }
+  },
+  "note": "Lossless gzip -9 -n archival of original PC-544 results_0..3.json plus verbatim solve.cpp, README.md, problem.json. Raw Slurm script and empty logs omitted to avoid publishing cluster account/path metadata.",
+  "problem": "PC-000544"
+}

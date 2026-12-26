@@ -1,0 +1,93 @@
+{
+  "problem": "PC-000544",
+  "note": "Primary-source audit of literature cited on PC-000544 plus Mondal & Shakhnovich (2026). All text and equation checks come from directly opened PDF/PMC XML/equation image files.",
+  "sources": [
+    {
+      "citation": "K. P. Gregory, G. R. Elliott, H. Robertson, A. Kumar, E. J. Wanless, G. B. Webber, V. S. J. Craig, G. G. Andersson, and A. J. Page, Phys. Chem. Chem. Phys. 24, 12682-12718 (2022)",
+      "doi": "10.1039/D2CP00847E",
+      "role": "posed",
+      "access": "PDF opened directly (38 pp.)",
+      "verified_quote": "no general predictive theory has yet been able to explain ion specificity across these fields; it remains impossible to predict when, how, and to what magnitude, a SIE will be observed."
+    },
+    {
+      "citation": "C. Duan and R. Wang, ACS Central Science 10, 460-468 (2024)",
+      "doi": "10.1021/acscentsci.3c01372",
+      "pmcid": "PMC10906038",
+      "pmid": "38435530",
+      "role": "progress",
+      "access": "PMC JATS XML and equation images (m005, m007, m008, m011-m019) opened and inspected directly",
+      "born_radii_A_fig5": {"Na+": 2.5, "Cl-": 1.91, "NO3-": 1.98, "Br-": 2.05, "I-": 2.26, "ClO4-": 2.83, "SO4^2-": 3.79},
+      "dielectric_constants_fig5": {"water": 80, "lysozyme": 30, "ELP": 10, "PNIPAM": 4.2, "PAU": 56},
+      "eq11_limit_note": "Eqs. (10)-(11) compare pure-solvent dilute limit (phi_D -> 0) against pure-protein concentrated limit (phi_C -> 1); Theorem 3 gives the exact finite-phi_C generalization."
+    },
+    {
+      "citation": "S. Mondal and E. Shakhnovich, Commun. Chem. 9, 210 (2026)",
+      "doi": "10.1038/s42004-026-02011-9",
+      "pmcid": "PMC13269793",
+      "pmid": "41965924",
+      "role": "settled_partial_uncharged_idp",
+      "access": "Crossref metadata and PMC JATS XML (including LaTeX eqs. 1-5) opened directly"
+    },
+    {
+      "citation": "C. Zhu, A. Ru, G. Zhao, and K. Wang, Food Chemistry: X 40, 63-83, 104761 (2026)",
+      "doi": "10.1016/j.fochx.2026.104761",
+      "pmcid": "PMC13782004",
+      "pmid": "43061195",
+      "role": "restated_as_open",
+      "locator": "Section 4.1, Computational prediction and AI-guided protein formulation",
+      "access": "PMC JATS XML opened directly",
+      "verified_quote": "Quantitative prediction of ion-specific protein behavior remains a longstanding bottleneck."
+    }
+  ],
+  "verbatim_equation_and_prose_typos": [
+    {
+      "source": "PMC10906038 (Duan & Wang 2024)",
+      "locator": "Eq. (7), image oc3c01372_m011.jpg",
+      "printed": "(phi_p/N) ln(phi_p/N - 1)",
+      "correct": "(phi_p/N) [ln(phi_p/N) - 1]",
+      "impact": "Logarithm argument is strictly negative for all 0 < phi_p < 1, N >= 1."
+    },
+    {
+      "source": "PMC10906038 (Duan & Wang 2024)",
+      "locator": "Eq. (8b), image oc3c01372_m013.jpg",
+      "printed": "+ chi N phi_C^2",
+      "correct": "+ chi phi_C^2",
+      "impact": "Violates Gibbs-Duhem with Eq. (8a) by 2 chi (N - 1) phi_C (1 - phi_C)."
+    },
+    {
+      "source": "PMC10906038 (Duan & Wang 2024)",
+      "locator": "Eq. (9b), image oc3c01372_m015.jpg",
+      "printed": "+ v_0 (u_+ c_+ + u_- c_-) ((eps_S - eps_P)/eps) phi_C",
+      "correct": "- v_0 (u_+ c_+ + u_- c_-) ((eps_S - eps_P)/eps) phi_C",
+      "impact": "Sign error breaks Gibbs-Duhem consistency with Eq. (9a)."
+    },
+    {
+      "source": "PMC10906038 (Duan & Wang 2024)",
+      "locator": "Eq. (7) vs. Eqs. (9a)-(9b)",
+      "printed": "FH terms omit 1/v_0 while (alpha/v_0) phi_p psi and N v_0 in Eqs. (9a)-(9b) retain v_0",
+      "correct": "Include 1/v_0 factor on FH terms in F_C/V (or set v_0 = 1 consistently)",
+      "impact": "Dimensional inconsistency if v_0 != 1."
+    },
+    {
+      "source": "PMC10906038 (Duan & Wang 2024)",
+      "locator": "Section 4 (Conclusions) & Fig. 1 caption",
+      "printed": "\"transnational entropy\"; \"an assemble\"",
+      "correct": "\"translational entropy\"; \"an ensemble\"",
+      "impact": "Minor prose typos."
+    },
+    {
+      "source": "PMC13269793 (Mondal & Shakhnovich 2026)",
+      "locator": "Eq. (2), dilute-phase solvent entropy term",
+      "printed": "T(1 - phi_F^{out} - phi_I^{in}) ln(1 - phi_F^{out} - phi_I^{out})",
+      "correct": "T(1 - phi_F^{out} - phi_I^{out}) ln(1 - phi_F^{out} - phi_I^{out})",
+      "impact": "Prefactor mixes dense-phase ion fraction phi_I^{in} into dilute-phase entropy term."
+    },
+    {
+      "source": "PMC13269793 (Mondal & Shakhnovich 2026)",
+      "locator": "Eq. (3), final term",
+      "printed": "\\tilde{\\chi}_{Fi}",
+      "correct": "\\tilde{\\chi}_{FI}",
+      "impact": "Minor subscript casing inconsistency vs. Eqs. (2) and (5)."
+    }
+  ]
+}
