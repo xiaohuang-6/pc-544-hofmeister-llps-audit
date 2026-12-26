@@ -297,9 +297,51 @@
   "thm1_max_c0_closed_form_ub": "1.732e-92",
   "thm1_max_crit_rad": "2.250e-92",
   "thm2_reversal": {
-    "exact_prob_at_68_25_arb": "0.388714677047289504036908881200",
-    "exact_prob_at_68_25_rational": "21569/55488",
-    "exact_prob_formula_r_ge_1": "(6*r**2 - 4*r + 1)/(12*r**2)",
+    "counterexample_1_no_sep": {
+      "N": 10,
+      "c_star": "0.66666666666666666667",
+      "chi0": "0.5",
+      "chi_eff_at_c_star": "-0.38888888888888888889",
+      "chic_at_0": "0.86622776601683793320",
+      "chic_at_c_star": "1.0867740854285213723",
+      "neither_ever_separates": true,
+      "salt1": [
+        "-2",
+        "-1"
+      ],
+      "salt2": [
+        "-1",
+        "-1.5"
+      ]
+    },
+    "counterexample_2_mixed_at_c_star": {
+      "N": 30,
+      "W1_at_0.05": "0.42405502291785677659",
+      "W1_at_0.75": "0.78212594268932239830",
+      "W2_at_0.05": "0.48004517655847371270",
+      "W2_at_0.75": "0.39958743686277858235",
+      "c_star": "0.38874267081672736820",
+      "chi0": "0.88",
+      "chi_eff_at_c_star": "0.83466374076588326314",
+      "chic_at_c_star": "0.87492255851190523059",
+      "mixed_at_c_star": true,
+      "reverses_across_c_star": true,
+      "salt1": [
+        "-1.6",
+        "1.6"
+      ],
+      "salt2": [
+        "-0.8",
+        "0.65"
+      ]
+    },
+    "exact_chieff_crossing_prob_at_68_25_arb": "0.388714677047289504036908881200",
+    "exact_chieff_crossing_prob_at_68_25_rational": "21569/55488",
+    "exact_chieff_crossing_prob_formula_r_ge_1": "(6*r**2 - 4*r + 1)/(12*r**2)",
+    "sampled_chi0_range": [
+      "0.45",
+      "1.10"
+    ],
     "witness_N_checks": [
       {
         "N": 10,
@@ -323,56 +365,67 @@
       }
     ],
     "witness_c_star": "0.434258545910664882186536877912",
-    "witness_c_star_rad": "7.514e-132"
+    "witness_c_star_rad": "7.514e-132",
+    "witness_chi0": "1.5",
+    "witness_chi0_in_sampled_range": false
   },
   "thm3_duan_wang": {
+    "electroneutrality": "donnan_potential_alpha_0",
     "exact_binodal_slope_checks": [
       {
         "anion": "SO4^2-",
+        "charge_balance_contains_zero": true,
         "chi": "1.2",
-        "dilute_limit_formula": "-47.586591344185765740",
+        "dilute_limit_formula": "-37.212283873785704405",
+        "donnan_psi_C": "0.766633213329334",
         "dw_eq10_phiC_1": "-53.204039910411210220",
-        "exact_slope": "-47.586592609864548162",
-        "phiC": "0.79398051585823000522",
-        "phiD": "3.6006927337320603342e-10",
+        "exact_slope": "-37.212285532084464152",
+        "phiC": "0.80051010502436412715",
+        "phiD": "6.2116604594298719267e-10",
         "sign_differs_from_eq10": false
       },
       {
         "anion": "Cl-",
+        "charge_balance_contains_zero": true,
         "chi": "1.2",
-        "dilute_limit_formula": "-0.94754172868124971974",
+        "dilute_limit_formula": "-0.36246397827296685700",
+        "donnan_psi_C": "0.204149537716714",
         "dw_eq10_phiC_1": "-1.1481396237580165018",
-        "exact_slope": "-0.94754204466948034528",
-        "phiC": "0.77646161561700533566",
-        "phiD": "3.5589665994422947060e-9",
+        "exact_slope": "-0.36246415977733589597",
+        "phiC": "0.77648089590069829209",
+        "phiD": "3.6646988271749907599e-9",
         "sign_differs_from_eq10": false
       },
       {
         "anion": "NO3-",
+        "charge_balance_contains_zero": true,
         "chi": "1.5",
-        "dilute_limit_formula": "-1.7302631286247843582",
+        "dilute_limit_formula": "-1.3099513813201367887",
+        "donnan_psi_C": "0.215033235748838",
         "dw_eq10_phiC_1": "0.87903970171412588443",
-        "exact_slope": "-1.7302631286280298673",
-        "phiC": "0.86197233451884642708",
-        "phiD": "1.6453214842926758094e-14",
+        "exact_slope": "-1.3099513813227664252",
+        "phiC": "0.86204016557008081564",
+        "phiD": "1.6804273586998270884e-14",
         "sign_differs_from_eq10": true
       },
       {
         "anion": "ClO4-",
+        "charge_balance_contains_zero": true,
         "chi": "1.2",
-        "dilute_limit_formula": "9.0940133846723536378",
+        "dilute_limit_formula": "9.2037168076475187517",
+        "donnan_psi_C": "-0.0755198589497868",
         "dw_eq10_phiC_1": "17.492495708296776889",
-        "exact_slope": "9.0940168822371414121",
-        "phiC": "0.76841833104857526880",
-        "phiD": "5.8507819071216949417e-9",
+        "exact_slope": "9.2037203670939891228",
+        "phiC": "0.76838908480258307478",
+        "phiD": "5.8829452877949778447e-9",
         "sign_differs_from_eq10": false
       }
     ],
     "fig5_24_points": [
       {
         "Delta_lB_A": "2.19039622087730",
-        "S_phiC_0.5": "-0.275710746687827",
-        "S_phiC_1.0": "-1.25952884858995",
+        "S_phiC_0.5": "-0.152098522681367",
+        "S_phiC_1.0": "-1.14503238666135",
         "abar_A": "1.61689419795222",
         "anion": "SO4^2-",
         "epsP": "30",
@@ -383,60 +436,62 @@
       },
       {
         "Delta_lB_A": "2.19039622087730",
-        "S_phiC_0.5": "0.0254595355713480",
-        "S_phiC_1.0": "-0.166610408376747",
+        "S_phiC_0.5": "0.0301048040893343",
+        "S_phiC_1.0": "-0.157739411793593",
         "abar_A": "2.16553287981859",
         "anion": "Cl-",
         "epsP": "30",
         "eq11_class": "salting_out",
         "margin_A": "0.0248633410587053",
-        "phiC_star": "0.73124467122541134676",
+        "phiC_star": "0.76012523061731837442",
         "phiC_star_rad": "1.881e-37",
         "protein": "lysozyme"
       },
       {
         "Delta_lB_A": "2.19039622087730",
-        "S_phiC_0.5": "0.0327350414630932",
-        "S_phiC_1.0": "-0.131430270458578",
+        "S_phiC_0.5": "0.0361419113950561",
+        "S_phiC_1.0": "-0.124682119805056",
         "abar_A": "2.20982142857143",
         "anion": "NO3-",
         "epsP": "30",
         "eq11_class": "salting_in",
         "margin_A": "-0.0194252076941291",
-        "phiC_star": "0.79328653022416974007",
+        "phiC_star": "0.81218971946381342777",
         "phiC_star_rad": "1.881e-37",
+        "prior_nonneutral_c_plus_over_c_minus": "1.43625043371783",
+        "prior_nonneutral_phiC_star": "0.793286530224170",
         "protein": "lysozyme"
       },
       {
         "Delta_lB_A": "2.19039622087730",
-        "S_phiC_0.5": "0.0391639360688785",
-        "S_phiC_1.0": "-0.0992023677344875",
+        "S_phiC_0.5": "0.0415765386221614",
+        "S_phiC_1.0": "-0.0942561381093612",
         "abar_A": "2.25274725274725",
         "anion": "Br-",
         "epsP": "30",
         "eq11_class": "salting_in",
         "margin_A": "-0.0623510318699533",
-        "phiC_star": "0.84721924125051571590",
+        "phiC_star": "0.85920529178836118686",
         "phiC_star_rad": "1.881e-37",
         "protein": "lysozyme"
       },
       {
         "Delta_lB_A": "2.19039622087730",
-        "S_phiC_0.5": "0.0543813809529961",
-        "S_phiC_1.0": "-0.0174641073770268",
+        "S_phiC_0.5": "0.0549665993453572",
+        "S_phiC_1.0": "-0.0161481789921836",
         "abar_A": "2.37394957983193",
         "anion": "I-",
         "epsP": "30",
         "eq11_class": "salting_in",
         "margin_A": "-0.183553358954633",
-        "phiC_star": "0.97422612236562741962",
+        "phiC_star": "0.97634399380033102722",
         "phiC_star_rad": "1.881e-37",
         "protein": "lysozyme"
       },
       {
         "Delta_lB_A": "2.19039622087730",
-        "S_phiC_0.5": "0.0766040496982226",
-        "S_phiC_1.0": "0.126229043013482",
+        "S_phiC_0.5": "0.0773615878799910",
+        "S_phiC_1.0": "0.128287939629536",
         "abar_A": "2.65478424015009",
         "anion": "ClO4-",
         "epsP": "30",
@@ -612,6 +667,7 @@
     "universal_phiC0_monovalent_A": "1.752316976701839560257378"
   },
   "thm3_sympy_gibbs_duhem": {
+    "donnan_electroneutrality_residual": "0",
     "elec_fixed_residual": "0",
     "elec_paper_eq9b_nonzero": true,
     "fh_fixed_residual": "0",

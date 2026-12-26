@@ -1,15 +1,27 @@
 #!/usr/bin/env python3
-"""Full independent verification and 14-case tamper suite for PC-000544."""
+"""Full independent verification and 17-case tamper suite for PC-000544."""
 import argparse
 import gzip
 import hashlib
 import json
 import math
 import os
+import random
 import shutil
 import subprocess
 import sys
 import tempfile
+
+
+def chic_exact(c, N):
+    x = 1.0 / (1.0 + math.sqrt(N))
+    for _ in range(30):
+        u = 1.0 + 3.0 * x
+        f3 = -1.0 / (N * x * x) + 1.0 / ((1.0 - x) ** 2) - 13.5 * c / (u ** 3)
+        f4 = 2.0 / (N * x ** 3) + 2.0 / ((1.0 - x) ** 3) + 121.5 * c / (u ** 4)
+        x -= f3 / f4
+    u = 1.0 + 3.0 * x
+    return 0.5 * (1.0 / (N * x) + 1.0 / (1.0 - x) + 2.25 * c / (u * u))
 
 
 def sha256_bytes(b):
@@ -164,27 +176,108 @@ def run_verify(repo_dir, solver_bin, regenerate=False, ref_cache=None):
         if saved_conv["rows"] != conv_rows:
             raise AssertionError("convergence_summary.json mismatch vs live recomputation")
 
-    # 6. Pairwise (s, h) reversal audit across all 4 shards (4 x 130,816 = 523,264 pairs)
+    # 6. Pairwise (s, h) chi_eff-crossing AND actual tie-line-width rank-reversal audit on (0, 0.8]
+    #    - Unordered within-shard pairs: 4 x 130,816 = 523,264
+    #    - Ordered common-chi0 evaluations (chi0 = chi0_a and chi0 = chi0_b): 1,046,528
+    c_grid = [0.02 * j for j in range(1, 41)]
+    d1_grid = [c / (1.0 + 3.0 * c) for c in c_grid]
+    d2_grid = [c * c for c in c_grid]
+    lut_n = 2000
+
     total_pairs = 0
-    rev_pos = 0
-    rev_08 = 0
+    chieff_cross_pos = 0
+    chieff_cross_08 = 0
+    ordered_total = 0
+    width_rev_any_08 = 0
+    width_rev_both_08 = 0
+    width_rev_at_cstar_08 = 0
+    mc_total = 0
+    mc_chieff_08 = 0
+    mc_any_08 = 0
+    mc_both_08 = 0
+    mc_at_cstar_08 = 0
+    rng = random.Random(544)
+
     for sh in range(4):
+        N = 10 + 20 * sh
+        cc_grid = [chic_exact(c, N) for c in c_grid]
+        cc_lut = [chic_exact(0.8 * k / lut_n, N) for k in range(lut_n + 1)]
+
+        def eval_common_chi0(chi0, sa, ha, sb, hb, cstar, t1, t2, k_lut):
+            ch_st = chi0 + sa * t1 + ha * t2
+            if ch_st > cc_lut[k_lut + 1]:
+                return True, True, True
+            if ch_st >= cc_lut[k_lut]:
+                if ch_st > chic_exact(cstar, N):
+                    return True, True, True
+            bl = br = al = ar = False
+            for j in range(40):
+                d1, d2, cv = d1_grid[j], d2_grid[j], cc_grid[j]
+                s1 = (chi0 + sa * d1 + ha * d2) > cv
+                s2 = (chi0 + sb * d1 + hb * d2) > cv
+                if not (s1 or s2):
+                    continue
+                if c_grid[j] < cstar:
+                    al = True
+                    if s1 and s2:
+                        bl = True
+                elif c_grid[j] > cstar:
+                    ar = True
+                    if s1 and s2:
+                        br = True
+                if bl and br:
+                    return False, True, True
+            return False, (bl and br), (al and ar)
+
         ps = params_by_shard[sh]
         n = len(ps)
         for a in range(n):
-            _, sa, ha = ps[a]
+            c0a, sa, ha = ps[a]
             for b in range(a + 1, n):
-                _, sb, hb = ps[b]
+                c0b, sb, hb = ps[b]
                 total_pairs += 1
+                ordered_total += 2
                 ds = sa - sb
                 dh = ha - hb
                 if ds * dh < 0.0:
-                    rev_pos += 1
+                    chieff_cross_pos += 1
                     if 0.0 < -ds / dh < 2.72:
-                        rev_08 += 1
-    assert total_pairs == 4 * (512 * 511 // 2)
+                        chieff_cross_08 += 1
+                        cstar = (-1.0 + math.sqrt(1.0 - 12.0 * ds / dh)) / 6.0
+                        t1 = cstar / (1.0 + 3.0 * cstar)
+                        t2 = cstar * cstar
+                        k_lut = min(lut_n - 1, max(0, int(cstar * lut_n / 0.8)))
+                        for chi0 in (c0a, c0b):
+                            cs_ok, b_ok, a_ok = eval_common_chi0(chi0, sa, ha, sb, hb, cstar, t1, t2, k_lut)
+                            if cs_ok:
+                                width_rev_at_cstar_08 += 1
+                            if b_ok:
+                                width_rev_both_08 += 1
+                            if a_ok:
+                                width_rev_any_08 += 1
+        # Independent seeded uniform Monte Carlo (10,000 pairs per N = 40,000 total)
+        for _ in range(10000):
+            mc_total += 1
+            chi0 = rng.uniform(0.45, 1.10)
+            sa, ha = rng.uniform(-2.0, 2.0), rng.uniform(-2.0, 2.0)
+            sb, hb = rng.uniform(-2.0, 2.0), rng.uniform(-2.0, 2.0)
+            ds, dh = sa - sb, ha - hb
+            if ds * dh < 0.0 and 0.0 < -ds / dh < 2.72:
+                mc_chieff_08 += 1
+                cstar = (-1.0 + math.sqrt(1.0 - 12.0 * ds / dh)) / 6.0
+                t1 = cstar / (1.0 + 3.0 * cstar)
+                t2 = cstar * cstar
+                k_lut = min(lut_n - 1, max(0, int(cstar * lut_n / 0.8)))
+                cs_ok, b_ok, a_ok = eval_common_chi0(chi0, sa, ha, sb, hb, cstar, t1, t2, k_lut)
+                if cs_ok:
+                    mc_at_cstar_08 += 1
+                if b_ok:
+                    mc_both_08 += 1
+                if a_ok:
+                    mc_any_08 += 1
+    assert total_pairs == 4 * (512 * 511 // 2) and ordered_total == 2 * total_pairs
 
-    # 7. Verify 90/110-dps Arb certifications deterministically
+    # 7. Verify 130-dps Arb certifications deterministically
     cert_path = os.path.join(repo_dir, "data", "arb_certs.json")
     cert_script = os.path.join(repo_dir, "scripts", "certify_arb.py")
     if regenerate:
@@ -237,9 +330,18 @@ def run_verify(repo_dir, solver_bin, regenerate=False, ref_cache=None):
     assert len(lit["sources"]) == 4
     assert len(lit["verbatim_equation_and_prose_typos"]) == 7
     assert len(certs["thm3_duan_wang"]["fig5_24_points"]) == 24
+    assert certs["thm2_reversal"]["witness_chi0_in_sampled_range"] is False
+    assert certs["thm2_reversal"]["counterexample_1_no_sep"]["neither_ever_separates"] is True
+    assert certs["thm2_reversal"]["counterexample_2_mixed_at_c_star"]["mixed_at_c_star"] is True
+    assert certs["thm3_duan_wang"]["electroneutrality"] == "donnan_potential_alpha_0"
+    assert certs["thm3_sympy_gibbs_duhem"]["donnan_electroneutrality_residual"] == "0"
     assert certs["thm3_sympy_gibbs_duhem"]["fh_fixed_residual"] == "0"
     assert certs["thm3_sympy_gibbs_duhem"]["elec_fixed_residual"] == "0"
     assert certs["thm3_sympy_gibbs_duhem"]["elec_paper_eq9b_nonzero"] is True
+    for r in certs["thm3_duan_wang"]["exact_binodal_slope_checks"]:
+        assert r["charge_balance_contains_zero"] is True
+    lyso_cross = {r["anion"]: r["phiC_star"] for r in certs["thm3_duan_wang"]["fig5_24_points"] if r["protein"] == "lysozyme" and r["phiC_star"] is not None}
+    no3_row = next(r for r in certs["thm3_duan_wang"]["exact_binodal_slope_checks"] if r["anion"] == "NO3-")
 
     # Verify CLI guard on solve_fixed
     bad = subprocess.run([solver_bin, "point", "-5", "0.1", "1.0"], capture_output=True)
@@ -282,13 +384,29 @@ def run_verify(repo_dir, solver_bin, regenerate=False, ref_cache=None):
         "thm1_arb_crit_checks": len(certs["thm1_critical_points"]),
         "thm1_max_binodal_res_ub": certs["thm1_max_binodal_res_ub"],
         "thm1_max_crit_rad": certs["thm1_max_crit_rad"],
-        "thm2_pair_rev_08_count": rev_08,
-        "thm2_pair_rev_pos_count": rev_pos,
+        "thm2_chieff_cross_prob_exact_rational": certs["thm2_reversal"]["exact_chieff_crossing_prob_at_68_25_rational"],
+        "thm2_mc_chieff_cross_08_frac": f"{mc_chieff_08 / mc_total:.5f}",
+        "thm2_mc_total": mc_total,
+        "thm2_mc_width_rev_any_08_frac": f"{mc_any_08 / mc_total:.5f}",
+        "thm2_mc_width_rev_at_cstar_08_frac": f"{mc_at_cstar_08 / mc_total:.5f}",
+        "thm2_mc_width_rev_both_08_frac": f"{mc_both_08 / mc_total:.5f}",
+        "thm2_pair_chieff_cross_08_count": chieff_cross_08,
+        "thm2_pair_chieff_cross_pos_count": chieff_cross_pos,
+        "thm2_pair_ordered_total": ordered_total,
         "thm2_pair_total": total_pairs,
-        "thm2_prob_exact_rational": certs["thm2_reversal"]["exact_prob_at_68_25_rational"],
+        "thm2_width_rev_any_08_count": width_rev_any_08,
+        "thm2_width_rev_any_08_frac": f"{width_rev_any_08 / ordered_total:.5f}",
+        "thm2_width_rev_at_cstar_08_count": width_rev_at_cstar_08,
+        "thm2_width_rev_both_08_count": width_rev_both_08,
+        "thm2_width_rev_both_08_frac": f"{width_rev_both_08 / ordered_total:.5f}",
+        "thm2_width_rev_mixed_at_cstar_08_count": width_rev_both_08 - width_rev_at_cstar_08,
+        "thm2_witness_chi0_in_sampled_range": certs["thm2_reversal"]["witness_chi0_in_sampled_range"],
+        "thm3_NO3_neutral_exact_slope": no3_row["exact_slope"][:11],
+        "thm3_donnan_electroneutral": True,
         "thm3_dw_eq10_flips_at_finite_phiC": sum(1 for r in certs["thm3_duan_wang"]["exact_binodal_slope_checks"] if r["sign_differs_from_eq10"]),
         "thm3_gibbs_duhem_verified": True,
         "thm3_lBS_298K_A": certs["thm3_duan_wang"]["lBS_298K_epsS80_A"][:10],
+        "thm3_lysozyme_phiC_star_neutral": {k: v[:8] for k, v in lyso_cross.items()},
     }
     return summary
 
@@ -375,7 +493,11 @@ def run_tamper_suite(repo_dir, solver_bin):
 
     def t_corrupt_thm2_prob(d):
         mutate_json(os.path.join(d, "data", "arb_certs.json"),
-                    lambda j: j["thm2_reversal"].__setitem__("exact_prob_at_68_25_rational", "1/2"))
+                    lambda j: j["thm2_reversal"].__setitem__("exact_chieff_crossing_prob_at_68_25_rational", "1/2"))
+
+    def t_corrupt_thm2_ce2_flag(d):
+        mutate_json(os.path.join(d, "data", "arb_certs.json"),
+                    lambda j: j["thm2_reversal"]["counterexample_2_mixed_at_c_star"].__setitem__("mixed_at_c_star", False))
 
     def t_corrupt_thm3_lBS(d):
         mutate_json(os.path.join(d, "data", "arb_certs.json"),
@@ -384,6 +506,17 @@ def run_tamper_suite(repo_dir, solver_bin):
     def t_corrupt_thm3_gibbs(d):
         mutate_json(os.path.join(d, "data", "arb_certs.json"),
                     lambda j: j["thm3_sympy_gibbs_duhem"].__setitem__("elec_fixed_residual", "1"))
+
+    def t_corrupt_thm3_donnan(d):
+        mutate_json(os.path.join(d, "data", "arb_certs.json"),
+                    lambda j: j["thm3_sympy_gibbs_duhem"].__setitem__("donnan_electroneutrality_residual", "1"))
+
+    def t_corrupt_thm3_lyso_cl(d):
+        def fn(j):
+            for r in j["thm3_duan_wang"]["fig5_24_points"]:
+                if r["protein"] == "lysozyme" and r["anion"] == "Cl-":
+                    r["phiC_star"] = "0.731245"
+        mutate_json(os.path.join(d, "data", "arb_certs.json"), fn)
 
     def t_corrupt_lit_typo_count(d):
         mutate_json(os.path.join(d, "data", "literature_audit.json"),
@@ -404,8 +537,11 @@ def run_tamper_suite(repo_dir, solver_bin):
         ("corrupt_arb_critical_point", t_corrupt_arb_crit),
         ("corrupt_arb_binodal_width", t_corrupt_arb_binodal),
         ("corrupt_thm2_exact_prob", t_corrupt_thm2_prob),
+        ("corrupt_thm2_ce2_mixed_flag", t_corrupt_thm2_ce2_flag),
         ("corrupt_thm3_lBS_constant", t_corrupt_thm3_lBS),
         ("corrupt_thm3_gibbs_duhem_flag", t_corrupt_thm3_gibbs),
+        ("corrupt_thm3_donnan_neutrality", t_corrupt_thm3_donnan),
+        ("corrupt_thm3_lysozyme_Cl_crossing", t_corrupt_thm3_lyso_cl),
         ("corrupt_lit_typo_count", t_corrupt_lit_typo_count),
         ("corrupt_solve_fixed_manifest_sha", t_corrupt_solve_fixed_manifest),
     ]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""90-dps python-flint (Arb) rigorous interval certifications for PC-000544 Theorems 1-3."""
+"""130-dps python-flint (Arb) rigorous interval certifications for PC-000544 Theorems 1-3."""
 import json
 import sys
 import sympy as sp
@@ -278,11 +278,11 @@ def main():
     certs["thm1_binodals"] = bin_rows
     certs["thm1_max_binodal_res_ub"] = f"{max_bin_res_ub:.3e}"
 
-    # 3. Theorem 2: exact reversal concentration witness + exact probability integral
+    # 3. Theorem 2: exact chi_eff-crossing concentration/probability + counterexamples + witness
     # Witness: (s1, h1) = (1, -1), (s2, h2) = (-1, 1) -> ds = 2, dh = -2, -ds/dh = 1
+    # NOTE: certified at chi0 = 1.5, which is OUTSIDE the archived sampled range [0.45, 1.10].
     c_star = (-arb(1) + arb(13).sqrt()) / arb(6)
     assert (arb(1) / (arb(1) + arb(3) * c_star) - c_star).contains(0)
-    # Verify chi_eff1 == chi_eff2 at c* and flip across c* for all 4 N values!
     chi0_w = arb("1.5")
     c_lo = arb("0.4")
     c_hi = arb("0.5")
@@ -307,13 +307,79 @@ def main():
             "W1_minus_W2_at_0.5": fmt_ball(w1_hi - w2_hi, 20)[0],
         })
 
-    # Exact probability P(ds*dh < 0 and 0 < -ds/dh < r) for (s,h) iid U([-2,2]^2), r >= 1
+    # Counterexample 1: ds*dh < 0 does NOT guarantee a tie-line-width reversal.
+    # N=10, chi0=0.5, salts (-2, -1) and (-1, -1.5): c* = 2/3, yet neither salt ever separates on [0, inf).
+    ce1_chi0 = arb("0.5")
+    ce1_s1, ce1_h1 = arb(-2), arb(-1)
+    ce1_s2, ce1_h2 = arb(-1), arb("-1.5")
+    ce1_ds, ce1_dh = ce1_s1 - ce1_s2, ce1_h1 - ce1_h2
+    assert ce1_ds * ce1_dh < 0
+    ce1_cstar = (-arb(1) + (arb(1) - arb(12) * ce1_ds / ce1_dh).sqrt()) / arb(6)
+    assert ce1_cstar.overlaps(arb(2) / arb(3))
+    _, ce1_chic0, _, _ = certify_critical(arb(0), arb(10))
+    _, ce1_chic_st, _, _ = certify_critical(ce1_cstar, arb(10))
+    ce1_chi_at_st = ce1_chi0 + ce1_s1 * ce1_cstar / (arb(1) + arb(3) * ce1_cstar) + ce1_h1 * ce1_cstar ** 2
+    assert ce1_chi0 < ce1_chic0  # since s_i, h_i < 0 => chi_eff_i(c) <= chi0 < chi_c(0,10) <= chi_c(c,10) for all c >= 0
+    ce1_cert = {
+        "N": 10,
+        "chi0": "0.5",
+        "salt1": ["-2", "-1"],
+        "salt2": ["-1", "-1.5"],
+        "c_star": fmt_ball(ce1_cstar, 20)[0],
+        "chi_eff_at_c_star": fmt_ball(ce1_chi_at_st, 20)[0],
+        "chic_at_0": fmt_ball(ce1_chic0, 20)[0],
+        "chic_at_c_star": fmt_ball(ce1_chic_st, 20)[0],
+        "neither_ever_separates": True,
+    }
+
+    # Counterexample 2: phase separation at c* is NOT necessary for a tie-line-width reversal.
+    # N=30, chi0=0.88, salts (-1.6, 1.6) and (-0.8, 0.65): both mixed at c* ~ 0.389,
+    # yet both separate and reverse ranking between c = 0.05 and c = 0.75.
+    ce2_N = arb(30)
+    ce2_chi0 = arb("0.88")
+    ce2_s1, ce2_h1 = arb("-1.6"), arb("1.6")
+    ce2_s2, ce2_h2 = arb("-0.8"), arb("0.65")
+    ce2_ds, ce2_dh = ce2_s1 - ce2_s2, ce2_h1 - ce2_h2
+    assert ce2_ds * ce2_dh < 0
+    ce2_cstar = (-arb(1) + (arb(1) - arb(12) * ce2_ds / ce2_dh).sqrt()) / arb(6)
+    ce2_chi1_st = ce2_chi0 + ce2_s1 * ce2_cstar / (arb(1) + arb(3) * ce2_cstar) + ce2_h1 * ce2_cstar ** 2
+    ce2_chi2_st = ce2_chi0 + ce2_s2 * ce2_cstar / (arb(1) + arb(3) * ce2_cstar) + ce2_h2 * ce2_cstar ** 2
+    assert ce2_chi1_st.overlaps(ce2_chi2_st)
+    _, ce2_chic_st, _, _ = certify_critical(ce2_cstar, ce2_N)
+    assert ce2_chi1_st < ce2_chic_st and ce2_chi2_st < ce2_chic_st
+
+    def ce2_chi(s_val, h_val, c_val):
+        return ce2_chi0 + s_val * c_val / (arb(1) + arb(3) * c_val) + h_val * c_val ** 2
+
+    c_005, c_075 = arb("0.05"), arb("0.75")
+    _, _, x1a, x2a, _, _ = certify_binodal(c_005, ce2_N, ce2_chi(ce2_s1, ce2_h1, c_005))
+    _, _, x1b, x2b, _, _ = certify_binodal(c_005, ce2_N, ce2_chi(ce2_s2, ce2_h2, c_005))
+    _, _, x1c, x2c, _, _ = certify_binodal(c_075, ce2_N, ce2_chi(ce2_s1, ce2_h1, c_075))
+    _, _, x1d, x2d, _, _ = certify_binodal(c_075, ce2_N, ce2_chi(ce2_s2, ce2_h2, c_075))
+    w1_005, w2_005 = x2a - x1a, x2b - x1b
+    w1_075, w2_075 = x2c - x1c, x2d - x1d
+    assert w1_005 < w2_005 and w1_075 > w2_075
+    ce2_cert = {
+        "N": 30,
+        "chi0": "0.88",
+        "salt1": ["-1.6", "1.6"],
+        "salt2": ["-0.8", "0.65"],
+        "c_star": fmt_ball(ce2_cstar, 20)[0],
+        "chi_eff_at_c_star": fmt_ball(ce2_chi1_st, 20)[0],
+        "chic_at_c_star": fmt_ball(ce2_chic_st, 20)[0],
+        "mixed_at_c_star": True,
+        "W1_at_0.05": fmt_ball(w1_005, 20)[0],
+        "W2_at_0.05": fmt_ball(w2_005, 20)[0],
+        "W1_at_0.75": fmt_ball(w1_075, 20)[0],
+        "W2_at_0.75": fmt_ball(w2_075, 20)[0],
+        "reverses_across_c_star": True,
+    }
+
+    # Exact chi_eff-crossing probability P(ds*dh < 0 and 0 < -ds/dh < r) for (s,h) iid U([-2,2]^2), r >= 1
+    # NOTE: This is the chi_eff-crossing probability ONLY, NOT the tie-line-width rank-reversal probability.
     v_sym, r_sym = sp.symbols("v r", positive=True)
-    # Wait: U = |ds|/4, V = |dh|/4 have pdf 2*(1-u) on (0,1).
-    # For r >= 1: P(U/V < r) = 1 - P(U > r*V) = 1 - int_0^{1/r} 2(1-v)*(1-r*v)^2 dv
     p_cond_sym = sp.simplify(1 - sp.integrate(2 * (1 - v_sym) * (1 - r_sym * v_sym) ** 2, (v_sym, 0, 1 / r_sym)))
     p_exact_sym = sp.simplify(sp.Rational(1, 2) * p_cond_sym.subs(r_sym, sp.Rational(68, 25)))
-    # Cross-check by integrating pdf directly on (0,1) x (0,1)!
     u_sym = sp.symbols("u", positive=True)
     p_direct = sp.simplify(sp.Rational(1, 2) * (
         sp.integrate(2 * (1 - v_sym) * sp.integrate(2 * (1 - u_sym), (u_sym, 0, r_sym * v_sym)), (v_sym, 0, 1 / r_sym))
@@ -322,12 +388,17 @@ def main():
     assert p_exact_sym == p_direct
     p_arb = arb(int(p_exact_sym.p)) / arb(int(p_exact_sym.q))
     certs["thm2_reversal"] = {
+        "witness_chi0": "1.5",
+        "witness_chi0_in_sampled_range": False,
+        "sampled_chi0_range": ["0.45", "1.10"],
         "witness_c_star": fmt_ball(c_star)[0],
         "witness_c_star_rad": fmt_ball(c_star)[1],
         "witness_N_checks": witness_checks,
-        "exact_prob_formula_r_ge_1": str(sp.simplify(sp.Rational(1, 2) * p_cond_sym)),
-        "exact_prob_at_68_25_rational": str(p_exact_sym),
-        "exact_prob_at_68_25_arb": fmt_ball(p_arb)[0],
+        "counterexample_1_no_sep": ce1_cert,
+        "counterexample_2_mixed_at_c_star": ce2_cert,
+        "exact_chieff_crossing_prob_formula_r_ge_1": str(sp.simplify(sp.Rational(1, 2) * p_cond_sym)),
+        "exact_chieff_crossing_prob_at_68_25_rational": str(p_exact_sym),
+        "exact_chieff_crossing_prob_at_68_25_arb": fmt_ball(p_arb)[0],
     }
 
     # 4. Theorem 3: Duan & Wang (2024) CODATA 2018 exact verification + finite-phiC certification
@@ -368,15 +439,19 @@ def main():
             if pname == "lysozyme":
                 xp = dlB / a_Na
                 xm = zm * zm * dlB / am
+                # Exact bulk electroneutrality with Donnan potential psi(phi) = (xm - xp)*phi / ((z+ + z-)*(1 - delta*phi)):
+                # both ions share the effective Born coupling xbar = (z- * xp + z+ * xm)/(z+ + z-) = dlB / abar.
+                xbar = (zm * xp + xm) / (arb(1) + zm)
+                assert xbar.overlaps(dlB / abar)
+
                 def S_fn(phi):
                     d = arb(1) - delta * phi
-                    return (zm * (arb(1) - (-xp * phi / d).exp() - xp * phi)
-                            + (arb(1) - (-xm * phi / d).exp() - xm * phi))
+                    return (arb(1) + zm) * (arb(1) - (-xbar * phi / d).exp() - xbar * phi)
+
                 s_05 = S_fn(arb("0.5"))
                 s_10 = S_fn(arb(1))
                 row["S_phiC_0.5"] = fmt_ball(s_05, 15)[0]
                 row["S_phiC_1.0"] = fmt_ball(s_10, 15)[0]
-                # Certify zero crossing phiC* in (0, 1) if sign flips!
                 if s_05 * s_10 < 0:
                     lo_p, hi_p = arb("0.5"), arb(1)
                     for _ in range(120):
@@ -385,13 +460,31 @@ def main():
                             lo_p = m_p
                         else:
                             hi_p = m_p
+                    assert S_fn(lo_p) > 0 and S_fn(hi_p) < 0
                     row["phiC_star"] = fmt_ball(lo_p.union(hi_p), 20)[0]
                     row["phiC_star_rad"] = fmt_ball(lo_p.union(hi_p), 20)[1]
                 else:
                     row["phiC_star"] = None
+                if aname == "NO3-":
+                    # Diagnostic: record the old psi=0 crossing and its cation/anion charge imbalance
+                    def S_old_fn(phi):
+                        d = arb(1) - delta * phi
+                        return (zm * (arb(1) - (-xp * phi / d).exp() - xp * phi)
+                                + (arb(1) - (-xm * phi / d).exp() - xm * phi))
+                    lo_o, hi_o = arb("0.5"), arb(1)
+                    for _ in range(120):
+                        m_o = exact_point_arb((lo_o + hi_o) / arb(2))
+                        if S_old_fn(m_o) > 0:
+                            lo_o = m_o
+                        else:
+                            hi_o = m_o
+                    phi_old = lo_o.union(hi_o)
+                    ratio_old_cross = ((xm - xp) * phi_old / (arb(1) - delta * phi_old)).exp()
+                    row["prior_nonneutral_phiC_star"] = fmt_ball(phi_old, 15)[0]
+                    row["prior_nonneutral_c_plus_over_c_minus"] = fmt_ball(ratio_old_cross, 15)[0]
             dw_points.append(row)
 
-    # Also certify full nonlinear FH+Born binodal slope identity at N=50, epsP=30, epsS=80, cb=0.05
+    # Full nonlinear FH+Born binodal slope identity with Donnan electroneutrality (alpha=0, z+c+ = z-c-)
     N_dw = arb(50)
     delta_l = (arb(80) - arb(30)) / arb(80)
     dlB_l = lBS_A * delta_l / arb(2)
@@ -407,25 +500,23 @@ def main():
         zm, am = arb(zm_i), arb(am_s)
         xp = dlB_l / a_Na
         xm = zm * zm * dlB_l / am
+        xbar = (zm * xp + xm) / (arb(1) + zm)
 
         def om(phi, cb):
             lm1 = arb(0) if phi == 0 else phi * phi.log()
             lm2 = arb(0) if phi == 1 else (arb(1) - phi) * (arb(1) - phi).log()
             d = arb(1) - delta_l * phi
-            fe = -(zm * cb * ((-xp * phi / d).exp() - arb(1)) + cb * ((-xm * phi / d).exp() - arb(1)))
+            fe = -(arb(1) + zm) * cb * ((-xbar * phi / d).exp() - arb(1))
             return lm1 / N_dw + lm2 + chi_dw * phi * (arb(1) - phi) + fe
 
         def om1(phi, cb):
             d = arb(1) - delta_l * phi
-            fep = cb * (zm * (-xp * phi / d).exp() * xp / (d * d) + (-xm * phi / d).exp() * xm / (d * d))
+            fep = (arb(1) + zm) * cb * (-xbar * phi / d).exp() * xbar / (d * d)
             return (phi.log() + arb(1)) / N_dw - ((arb(1) - phi).log() + arb(1)) + chi_dw * (arb(1) - arb(2) * phi) + fep
 
         def om2(phi, cb):
             d = arb(1) - delta_l * phi
-            fepp = cb * (
-                zm * (-xp * phi / d).exp() * (arb(2) * delta_l * xp / d ** 3 - xp * xp / d ** 4)
-                + (-xm * phi / d).exp() * (arb(2) * delta_l * xm / d ** 3 - xm * xm / d ** 4)
-            )
+            fepp = (arb(1) + zm) * cb * (-xbar * phi / d).exp() * (arb(2) * delta_l * xbar / d ** 3 - xbar * xbar / d ** 4)
             return arb(1) / (N_dw * phi) + arb(1) / (arb(1) - phi) - arb(2) * chi_dw + fepp
 
         # Solve 2x2 Newton to 100 dps
@@ -439,34 +530,45 @@ def main():
             dx1 = -((g2 - g1) * r1 + h2 * r2) / det
             dx2 = -(h1 * (x2 - x1) * r1 + h1 * r2) / det
             step = arb(1)
-            while not (exact_point_arb(x1 + step * dx1) > 0 and exact_point_arb(x2 + step * dx2) < 1):
+            for _ in range(200):
+                if exact_point_arb(x1 + step * dx1) > 0 and exact_point_arb(x2 + step * dx2) < 1:
+                    break
                 step /= arb(2)
+            else:
+                raise RuntimeError(f"Line search failed for {aname}")
             x1 = exact_point_arb(x1 + step * dx1)
             x2 = exact_point_arb(x2 + step * dx2)
             if max(abs(r1), abs(r2)) < arb("1e-95"):
                 break
-        # Check residuals with tiny ball
         b1, b2 = arb(x1, arb("1e-90") * x1), arb(x2, arb("1e-90"))
         assert (om1(b1, cb0) - om1(b2, cb0)).contains(0)
         assert (om(b2, cb0) - om(b1, cb0) - om1(b1, cb0) * (b2 - b1)).contains(0)
+
+        # Verify explicit Donnan potential enforces exact bulk electroneutrality z+c+ - z-c- = 0
+        psi_C = (xm - xp) * b2 / ((arb(1) + zm) * (arb(1) - delta_l * b2))
+        cp_over_cb = zm * (-psi_C - xp * b2 / (arb(1) - delta_l * b2)).exp()
+        cm_over_cb = (zm * psi_C - xm * b2 / (arb(1) - delta_l * b2)).exp()
+        assert (cp_over_cb - zm * cm_over_cb).contains(0)
+
         # Exact Clausius-Clapeyron slope d ln(phi_D) / dc_b
         def dom_dcb(phi):
             d = arb(1) - delta_l * phi
-            return -(zm * ((-xp * phi / d).exp() - arb(1)) + ((-xm * phi / d).exp() - arb(1)))
+            return -(arb(1) + zm) * ((-xbar * phi / d).exp() - arb(1))
+
         def dom1_dcb(phi):
             d = arb(1) - delta_l * phi
-            return zm * (-xp * phi / d).exp() * xp / (d * d) + (-xm * phi / d).exp() * xm / (d * d)
+            return (arb(1) + zm) * (-xbar * phi / d).exp() * xbar / (d * d)
+
         exact_slope = (dom_dcb(b2) - dom_dcb(b1) - (b2 - b1) * dom1_dcb(b1)) / (b1 * (b2 - b1) * om2(b1, cb0))
-        dilute_formula = (N_dw / b2) * (
-            zm * (arb(1) - (-xp * b2 / (arb(1) - delta_l * b2)).exp() - xp * b2)
-            + (arb(1) - (-xm * b2 / (arb(1) - delta_l * b2)).exp() - xm * b2)
-        )
-        eq10_formula = -(arb(1) + zm) * N_dw * (dlB_l * (zm / (arb(1) + zm)) * (arb(1) / a_Na + zm / am) - arb(1))
+        dilute_formula = (N_dw / b2) * (arb(1) + zm) * (arb(1) - (-xbar * b2 / (arb(1) - delta_l * b2)).exp() - xbar * b2)
+        eq10_formula = -(arb(1) + zm) * N_dw * (xbar - arb(1))
         dw_slope_checks.append({
             "anion": aname,
             "chi": chi_s,
             "phiD": fmt_ball(b1, 20)[0],
             "phiC": fmt_ball(b2, 20)[0],
+            "donnan_psi_C": fmt_ball(psi_C, 15)[0],
+            "charge_balance_contains_zero": True,
             "exact_slope": fmt_ball(exact_slope, 20)[0],
             "dilute_limit_formula": fmt_ball(dilute_formula, 20)[0],
             "dw_eq10_phiC_1": fmt_ball(eq10_formula, 20)[0],
@@ -474,24 +576,30 @@ def main():
         })
 
     certs["thm3_duan_wang"] = {
+        "electroneutrality": "donnan_potential_alpha_0",
         "lBS_298K_epsS80_A": fmt_ball(lBS_A, 25)[0],
         "universal_phiC0_monovalent_A": fmt_ball(lBS_A / arb(4), 25)[0],
         "fig5_24_points": dw_points,
         "exact_binodal_slope_checks": dw_slope_checks,
     }
 
-    # 5. SymPy symbolic Gibbs-Duhem verification for Duan & Wang (2024) Eqs. (8b), (9a), (9b)
-    phi, N_s, chi_s, eP, eS, lB, a1, a2, z1, z2, c1, c2 = sp.symbols(
-        "phi N chi eP eS lB a1 a2 z1 z2 c1 c2", positive=True
+    # 5. SymPy symbolic Gibbs-Duhem & Donnan-electroneutrality verification for Duan & Wang (2024) Eqs. (8b), (9a), (9b)
+    phi, N_s, chi_s, eP, eS, lB, a1, a2, z1, z2, cb_s = sp.symbols(
+        "phi N chi eP eS lB a1 a2 z1 z2 cb", positive=True
     )
     eps = eP * phi + eS * (1 - phi)
     u1 = z1**2 * lB / (2 * a1) * (eS / eps)
     u2 = z2**2 * lB / (2 * a2) * (eS / eps)
-    # Using fixed fugacity c_i = c_i^b * exp(-u_i(phi) + u_i(0))
     u1_0 = z1**2 * lB / (2 * a1)
     u2_0 = z2**2 * lB / (2 * a2)
-    cc1 = c1 * sp.exp(-u1 + u1_0)
-    cc2 = c2 * sp.exp(-u2 + u2_0)
+    # Donnan potential psi(phi) enforcing z1*cc1 - z2*cc2 = 0 (alpha = 0)
+    psi_s = ((u2 - u2_0) - (u1 - u1_0)) / (z1 + z2)
+    c1_b = z2 * cb_s
+    c2_b = z1 * cb_s
+    cc1 = c1_b * sp.exp(-z1 * psi_s - (u1 - u1_0))
+    cc2 = c2_b * sp.exp(+z2 * psi_s - (u2 - u2_0))
+    donnan_res = sp.simplify(z1 * cc1 - z2 * cc2)
+    assert donnan_res == 0
     # FH Gibbs-Duhem
     muP_fh = sp.log(phi / N_s) - 1 + (1 - N_s) * (1 - phi) + chi_s * N_s * (1 - phi) ** 2
     muS_fh_fixed = (1 - 1 / N_s) * phi + sp.log(1 - phi) + chi_s * phi ** 2
@@ -500,15 +608,20 @@ def main():
     gd_fh_paper = sp.simplify(phi * sp.diff(muP_fh / N_s, phi) + (1 - phi) * sp.diff(muS_fh_paper, phi))
     assert gd_fh_fixed == 0
     assert sp.simplify(gd_fh_paper - 2 * chi_s * (N_s - 1) * phi * (1 - phi)) == 0
-    # Elec Gibbs-Duhem (neutral limit psi = 0)
-    muP_el = -(cc1 - c1 + cc2 - c2) + (u1 * cc1 + u2 * cc2) * ((eS - eP) / eps) * (1 - phi)
-    muS_el_fixed = -(cc1 - c1 + cc2 - c2) - (u1 * cc1 + u2 * cc2) * ((eS - eP) / eps) * phi
-    muS_el_paper = -(cc1 - c1 + cc2 - c2) + (u1 * cc1 + u2 * cc2) * ((eS - eP) / eps) * phi
+    # Elec Gibbs-Duhem with Donnan potential (alpha = 0)
+    muP_el = -(cc1 - c1_b + cc2 - c2_b) + (u1 * cc1 + u2 * cc2) * ((eS - eP) / eps) * (1 - phi)
+    muS_el_fixed = -(cc1 - c1_b + cc2 - c2_b) - (u1 * cc1 + u2 * cc2) * ((eS - eP) / eps) * phi
+    muS_el_paper = -(cc1 - c1_b + cc2 - c2_b) + (u1 * cc1 + u2 * cc2) * ((eS - eP) / eps) * phi
     gd_el_fixed = sp.simplify(phi * sp.diff(muP_el, phi) + (1 - phi) * sp.diff(muS_el_fixed, phi))
-    gd_el_paper = sp.simplify(phi * sp.diff(muP_el, phi) + (1 - phi) * sp.diff(muS_el_paper, phi))
+    gd_el_paper_raw = phi * sp.diff(muP_el, phi) + (1 - phi) * sp.diff(muS_el_paper, phi)
+    gd_el_paper_sample = gd_el_paper_raw.subs({
+        phi: sp.Rational(3, 10), eP: 30, eS: 80, lB: 7,
+        a1: sp.Rational(5, 2), a2: 2, z1: 1, z2: 1, cb_s: sp.Rational(1, 20),
+    })
     assert gd_el_fixed == 0
-    assert gd_el_paper != 0
+    assert abs(complex(gd_el_paper_sample.evalf())) > 1e-3
     certs["thm3_sympy_gibbs_duhem"] = {
+        "donnan_electroneutrality_residual": str(donnan_res),
         "fh_fixed_residual": str(gd_fh_fixed),
         "fh_paper_eq8b_residual": str(gd_fh_paper),
         "elec_fixed_residual": str(gd_el_fixed),
