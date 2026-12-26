@@ -18,7 +18,7 @@
       "access": "PMC JATS XML and equation images (m005, m007, m008, m011-m019) opened and inspected directly",
       "born_radii_A_fig5": {"Na+": 2.5, "Cl-": 1.91, "NO3-": 1.98, "Br-": 2.05, "I-": 2.26, "ClO4-": 2.83, "SO4^2-": 3.79},
       "dielectric_constants_fig5": {"water": 80, "lysozyme": 30, "ELP": 10, "PNIPAM": 4.2, "PAU": 56},
-      "eq11_limit_note": "Eqs. (10)-(11) compare pure-solvent dilute limit (phi_D -> 0) against pure-protein concentrated limit (phi_C -> 1); Theorem 3 gives the exact finite-phi_C generalization with Donnan-potential bulk electroneutrality."
+      "eq11_limit_note": "Eqs. (10)-(11) belong to Duan & Wang's theory, which treats only the concentrated phase as homogeneous and describes the dilute phase with self-consistent field theory for isolated proteins and aggregates (explicitly contrasted with Flory-Huggins random mixing). Theorem 3 analyzes a different mean-field model using a homogeneous Flory-Huggins free energy for both phases with Born solvation and Donnan-potential bulk electroneutrality; it is not a finite-phi_C generalization or limit of their theory, and its slope comparisons, NO3- sign difference, and lysozyme crossings do not show that Eqs. (10)-(11) fail within Duan & Wang's theory."
     },
     {
       "citation": "S. Mondal and E. Shakhnovich, Commun. Chem. 9, 210 (2026)",

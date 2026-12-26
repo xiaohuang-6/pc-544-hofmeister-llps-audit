@@ -664,6 +664,7 @@
       }
     ],
     "lBS_298K_epsS80_A": "7.009267906807358241029511",
+    "model_scope": "Homogeneous Flory-Huggins free energy for both phases with Born solvation and Donnan-potential bulk electroneutrality (alpha=0). This is a different mean-field model from Duan & Wang (2024) (who treat only the concentrated phase as homogeneous and describe the dilute phase with self-consistent field theory for isolated proteins and aggregates, contrasted with Flory-Huggins random mixing), not a finite-phi_C generalization or limit of their theory. Slope comparisons, the NO3- sign difference, and lysozyme crossings are results for this homogeneous model and do not show that Eqs. (10)-(11) fail within Duan & Wang's theory.",
     "universal_phiC0_monovalent_A": "1.752316976701839560257378"
   },
   "thm3_sympy_gibbs_duhem": {

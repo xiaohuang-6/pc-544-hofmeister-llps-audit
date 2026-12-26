@@ -401,7 +401,11 @@ def main():
         "exact_chieff_crossing_prob_at_68_25_arb": fmt_ball(p_arb)[0],
     }
 
-    # 4. Theorem 3: Duan & Wang (2024) CODATA 2018 exact verification + finite-phiC certification
+    # 4. Theorem 3: CODATA 2018 check of Eq. (11) Fig. 5 points + homogeneous FH+Born+Donnan model (both phases)
+    #    NOTE: Duan & Wang (2024) treat only the concentrated phase as homogeneous and use SCFT for isolated
+    #    proteins/aggregates in the dilute phase (contrasted with Flory-Huggins random mixing). Our model uses
+    #    homogeneous Flory-Huggins in both phases with their Born and Donnan ingredients — a different mean-field
+    #    model, not a finite-phi_C generalization or limit of their theory.
     e_c = arb("1.602176634e-19")
     kB = arb("1.380649e-23")
     eps0 = arb("8.8541878128e-12")  # CODATA 2018
@@ -484,7 +488,7 @@ def main():
                     row["prior_nonneutral_c_plus_over_c_minus"] = fmt_ball(ratio_old_cross, 15)[0]
             dw_points.append(row)
 
-    # Full nonlinear FH+Born binodal slope identity with Donnan electroneutrality (alpha=0, z+c+ = z-c-)
+    # Full nonlinear homogeneous FH+Born+Donnan (both phases) binodal slope checks (alpha=0, z+c+ = z-c-)
     N_dw = arb(50)
     delta_l = (arb(80) - arb(30)) / arb(80)
     dlB_l = lBS_A * delta_l / arb(2)
@@ -576,6 +580,16 @@ def main():
         })
 
     certs["thm3_duan_wang"] = {
+        "model_scope": (
+            "Homogeneous Flory-Huggins free energy for both phases with Born solvation and "
+            "Donnan-potential bulk electroneutrality (alpha=0). This is a different mean-field model "
+            "from Duan & Wang (2024) (who treat only the concentrated phase as homogeneous and describe "
+            "the dilute phase with self-consistent field theory for isolated proteins and aggregates, "
+            "contrasted with Flory-Huggins random mixing), not a finite-phi_C generalization or limit "
+            "of their theory. Slope comparisons, the NO3- sign difference, and lysozyme crossings are "
+            "results for this homogeneous model and do not show that Eqs. (10)-(11) fail within "
+            "Duan & Wang's theory."
+        ),
         "electroneutrality": "donnan_potential_alpha_0",
         "lBS_298K_epsS80_A": fmt_ball(lBS_A, 25)[0],
         "universal_phiC0_monovalent_A": fmt_ball(lBS_A / arb(4), 25)[0],

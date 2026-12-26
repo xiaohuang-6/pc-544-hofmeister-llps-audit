@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Full independent verification and 17-case tamper suite for PC-000544."""
+"""Full independent verification and 18-case tamper/regression-guard suite for PC-000544."""
 import argparse
 import gzip
 import hashlib
@@ -22,6 +22,85 @@ def chic_exact(c, N):
         x -= f3 / f4
     u = 1.0 + 3.0 * x
     return 0.5 * (1.0 / (N * x) + 1.0 / (1.0 - x) + 2.25 * c / (u * u))
+
+
+def eval_common_chi0_pure_grid(chi0, sa, ha, sb, hb, cstar, t1, t2, N, c_grid, d1_grid, d2_grid, cc_grid, cc_lut, lut_n):
+    """Evaluate common-chi0 width-reversal indicators strictly on c_grid = 0.02 j (j=1..40).
+
+    A pair counts on the grid ONLY when qualifying grid points exist on BOTH sides
+    of c* (c_j < c* and c_j > c*). Separation at c* alone (e.g., when c* <= 0.02, or
+    when c* lies in a cell where one side is mixed on the grid) does NOT qualify.
+
+    Returns (at_cstar_grid, grid_both, grid_any), so at_cstar_grid and
+    (grid_both and not at_cstar_grid) partition grid_both exactly.
+    """
+    bl = br = al = ar = False
+    for j in range(len(c_grid)):
+        d1, d2, cv = d1_grid[j], d2_grid[j], cc_grid[j]
+        s1 = (chi0 + sa * d1 + ha * d2) > cv
+        s2 = (chi0 + sb * d1 + hb * d2) > cv
+        if not (s1 or s2):
+            continue
+        cj = c_grid[j]
+        if cj < cstar:
+            al = True
+            if s1 and s2:
+                bl = True
+        elif cj > cstar:
+            ar = True
+            if s1 and s2:
+                br = True
+        if bl and br:
+            break
+    grid_both = bl and br
+    grid_any = al and ar
+    if not grid_both:
+        return False, False, grid_any
+    k_lut = min(lut_n - 1, max(0, int(cstar * lut_n / 0.8)))
+    ch_st = chi0 + sa * t1 + ha * t2
+    if ch_st > cc_lut[k_lut + 1]:
+        cs_sep = True
+    elif ch_st >= cc_lut[k_lut]:
+        cs_sep = ch_st > chic_exact(cstar, N)
+    else:
+        cs_sep = False
+    return cs_sep, True, True
+
+
+def assert_pure_grid_guard(eval_fn):
+    """Guard Theorem 2.2 against counting pairs without qualifying grid points on both sides of c*."""
+    c_grid = [0.02 * j for j in range(1, 41)]
+    d1_grid = [c / (1.0 + 3.0 * c) for c in c_grid]
+    d2_grid = [c * c for c in c_grid]
+    lut_n = 2000
+
+    # Case 1: c* = 0.01 < 0.02, separated at c* and on all grid points >= 0.02, no grid point < c*
+    N1 = 10
+    cc_grid1 = [chic_exact(c, N1) for c in c_grid]
+    cc_lut1 = [chic_exact(0.8 * k / lut_n, N1) for k in range(lut_n + 1)]
+    cs1 = 0.01
+    r1 = eval_fn(1.5, 0.0103, -1.0, 0.0, 0.0, cs1, cs1 / (1.0 + 3.0 * cs1), cs1 * cs1,
+                 N1, c_grid, d1_grid, d2_grid, cc_grid1, cc_lut1, lut_n)
+    if r1 != (False, False, False):
+        raise AssertionError(f"Pure-grid guard failed for c*=0.01 < 0.02: got {r1}")
+
+    # Case 2: c* = 0.79 in (0.78, 0.80), both separated at c* and c=0.78, both mixed at c=0.80
+    cs2 = 0.79
+    r2 = eval_fn(1.123, 0.26623, -0.1, 0.0, 0.0, cs2, cs2 / (1.0 + 3.0 * cs2), cs2 * cs2,
+                 N1, c_grid, d1_grid, d2_grid, cc_grid1, cc_lut1, lut_n)
+    if r2 != (False, False, False):
+        raise AssertionError(f"Pure-grid guard failed for c*=0.79 (mixed at 0.80): got {r2}")
+
+    # Case 3: Counterexample 2 (N=30, chi0=0.88), mixed at c*~0.388743 yet jointly reversing on grid
+    N3 = 30
+    cc_grid3 = [chic_exact(c, N3) for c in c_grid]
+    cc_lut3 = [chic_exact(0.8 * k / lut_n, N3) for k in range(lut_n + 1)]
+    ds3, dh3 = -1.6 - (-0.8), 1.6 - 0.65
+    cs3 = (-1.0 + math.sqrt(1.0 - 12.0 * ds3 / dh3)) / 6.0
+    r3 = eval_fn(0.88, -1.6, 1.6, -0.8, 0.65, cs3, cs3 / (1.0 + 3.0 * cs3), cs3 * cs3,
+                 N3, c_grid, d1_grid, d2_grid, cc_grid3, cc_lut3, lut_n)
+    if r3 != (False, True, True):
+        raise AssertionError(f"Pure-grid guard failed for Counterexample 2: got {r3}")
 
 
 def sha256_bytes(b):
@@ -176,9 +255,12 @@ def run_verify(repo_dir, solver_bin, regenerate=False, ref_cache=None):
         if saved_conv["rows"] != conv_rows:
             raise AssertionError("convergence_summary.json mismatch vs live recomputation")
 
-    # 6. Pairwise (s, h) chi_eff-crossing AND actual tie-line-width rank-reversal audit on (0, 0.8]
+    # 6. Pairwise (s, h) chi_eff-crossing AND pure-grid common-chi0 tie-line-width rank-reversal audit
+    #    on c_j = 0.02 j (j = 1..40):
     #    - Unordered within-shard pairs: 4 x 130,816 = 523,264
     #    - Ordered common-chi0 evaluations (chi0 = chi0_a and chi0 = chi0_b): 1,046,528
+    #    - A pair counts on the grid ONLY when qualifying grid points exist on BOTH sides of c*.
+    assert_pure_grid_guard(eval_common_chi0_pure_grid)
     c_grid = [0.02 * j for j in range(1, 41)]
     d1_grid = [c / (1.0 + 3.0 * c) for c in c_grid]
     d2_grid = [c * c for c in c_grid]
@@ -203,32 +285,6 @@ def run_verify(repo_dir, solver_bin, regenerate=False, ref_cache=None):
         cc_grid = [chic_exact(c, N) for c in c_grid]
         cc_lut = [chic_exact(0.8 * k / lut_n, N) for k in range(lut_n + 1)]
 
-        def eval_common_chi0(chi0, sa, ha, sb, hb, cstar, t1, t2, k_lut):
-            ch_st = chi0 + sa * t1 + ha * t2
-            if ch_st > cc_lut[k_lut + 1]:
-                return True, True, True
-            if ch_st >= cc_lut[k_lut]:
-                if ch_st > chic_exact(cstar, N):
-                    return True, True, True
-            bl = br = al = ar = False
-            for j in range(40):
-                d1, d2, cv = d1_grid[j], d2_grid[j], cc_grid[j]
-                s1 = (chi0 + sa * d1 + ha * d2) > cv
-                s2 = (chi0 + sb * d1 + hb * d2) > cv
-                if not (s1 or s2):
-                    continue
-                if c_grid[j] < cstar:
-                    al = True
-                    if s1 and s2:
-                        bl = True
-                elif c_grid[j] > cstar:
-                    ar = True
-                    if s1 and s2:
-                        br = True
-                if bl and br:
-                    return False, True, True
-            return False, (bl and br), (al and ar)
-
         ps = params_by_shard[sh]
         n = len(ps)
         for a in range(n):
@@ -246,9 +302,11 @@ def run_verify(repo_dir, solver_bin, regenerate=False, ref_cache=None):
                         cstar = (-1.0 + math.sqrt(1.0 - 12.0 * ds / dh)) / 6.0
                         t1 = cstar / (1.0 + 3.0 * cstar)
                         t2 = cstar * cstar
-                        k_lut = min(lut_n - 1, max(0, int(cstar * lut_n / 0.8)))
                         for chi0 in (c0a, c0b):
-                            cs_ok, b_ok, a_ok = eval_common_chi0(chi0, sa, ha, sb, hb, cstar, t1, t2, k_lut)
+                            cs_ok, b_ok, a_ok = eval_common_chi0_pure_grid(
+                                chi0, sa, ha, sb, hb, cstar, t1, t2, N,
+                                c_grid, d1_grid, d2_grid, cc_grid, cc_lut, lut_n,
+                            )
                             if cs_ok:
                                 width_rev_at_cstar_08 += 1
                             if b_ok:
@@ -267,8 +325,10 @@ def run_verify(repo_dir, solver_bin, regenerate=False, ref_cache=None):
                 cstar = (-1.0 + math.sqrt(1.0 - 12.0 * ds / dh)) / 6.0
                 t1 = cstar / (1.0 + 3.0 * cstar)
                 t2 = cstar * cstar
-                k_lut = min(lut_n - 1, max(0, int(cstar * lut_n / 0.8)))
-                cs_ok, b_ok, a_ok = eval_common_chi0(chi0, sa, ha, sb, hb, cstar, t1, t2, k_lut)
+                cs_ok, b_ok, a_ok = eval_common_chi0_pure_grid(
+                    chi0, sa, ha, sb, hb, cstar, t1, t2, N,
+                    c_grid, d1_grid, d2_grid, cc_grid, cc_lut, lut_n,
+                )
                 if cs_ok:
                     mc_at_cstar_08 += 1
                 if b_ok:
@@ -276,6 +336,8 @@ def run_verify(repo_dir, solver_bin, regenerate=False, ref_cache=None):
                 if a_ok:
                     mc_any_08 += 1
     assert total_pairs == 4 * (512 * 511 // 2) and ordered_total == 2 * total_pairs
+    assert 0 <= width_rev_at_cstar_08 <= width_rev_both_08 <= width_rev_any_08
+    assert 0 <= mc_at_cstar_08 <= mc_both_08 <= mc_any_08
 
     # 7. Verify 130-dps Arb certifications deterministically
     cert_path = os.path.join(repo_dir, "data", "arb_certs.json")
@@ -403,8 +465,8 @@ def run_verify(repo_dir, solver_bin, regenerate=False, ref_cache=None):
         "thm2_witness_chi0_in_sampled_range": certs["thm2_reversal"]["witness_chi0_in_sampled_range"],
         "thm3_NO3_neutral_exact_slope": no3_row["exact_slope"][:11],
         "thm3_donnan_electroneutral": True,
-        "thm3_dw_eq10_flips_at_finite_phiC": sum(1 for r in certs["thm3_duan_wang"]["exact_binodal_slope_checks"] if r["sign_differs_from_eq10"]),
         "thm3_gibbs_duhem_verified": True,
+        "thm3_homog_fh_sign_differs_from_eq10": sum(1 for r in certs["thm3_duan_wang"]["exact_binodal_slope_checks"] if r["sign_differs_from_eq10"]),
         "thm3_lBS_298K_A": certs["thm3_duan_wang"]["lBS_298K_epsS80_A"][:10],
         "thm3_lysozyme_phiC_star_neutral": {k: v[:8] for k, v in lyso_cross.items()},
     }
@@ -526,6 +588,16 @@ def run_tamper_suite(repo_dir, solver_bin):
         mutate_json(os.path.join(d, "data", "archive_manifest.json"),
                     lambda j: j["files"]["solve_fixed.cpp.gz"].__setitem__("raw_sha256", "a" * 64))
 
+    def legacy_short_circuit_eval(chi0, sa, ha, sb, hb, cstar, t1, t2, N, c_grid, d1_grid, d2_grid, cc_grid, cc_lut, lut_n):
+        ch_st = chi0 + sa * t1 + ha * t2
+        if ch_st > chic_exact(cstar, N):
+            return True, True, True
+        return eval_common_chi0_pure_grid(chi0, sa, ha, sb, hb, cstar, t1, t2, N,
+                                          c_grid, d1_grid, d2_grid, cc_grid, cc_lut, lut_n)
+
+    def t_corrupt_thm2_grid_side_guard(_d):
+        assert_pure_grid_guard(legacy_short_circuit_eval)
+
     tests = [
         ("corrupt_archive_gz", t_corrupt_archive_gz),
         ("corrupt_archive_manifest_sha", t_corrupt_archive_manifest_sha),
@@ -544,9 +616,17 @@ def run_tamper_suite(repo_dir, solver_bin):
         ("corrupt_thm3_lysozyme_Cl_crossing", t_corrupt_thm3_lyso_cl),
         ("corrupt_lit_typo_count", t_corrupt_lit_typo_count),
         ("corrupt_solve_fixed_manifest_sha", t_corrupt_solve_fixed_manifest),
+        ("corrupt_thm2_grid_side_guard", t_corrupt_thm2_grid_side_guard),
     ]
     rejected = 0
     for name, fn in tests:
+        if name == "corrupt_thm2_grid_side_guard":
+            try:
+                fn(None)
+                print(f"TAMPER_LEAK: {name}", file=sys.stderr)
+            except AssertionError:
+                rejected += 1
+            continue
         with tempfile.TemporaryDirectory() as td:
             dst = os.path.join(td, "repo")
             copy_repo(dst)

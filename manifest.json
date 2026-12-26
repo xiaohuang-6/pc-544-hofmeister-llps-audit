@@ -6,8 +6,8 @@
       "sha256": "4a42515bf42af4b1f2e8d9e250b4f88da782324bee98d83fd3ec1e4a97dfd816"
     },
     "README.md": {
-      "bytes": 4336,
-      "sha256": "448bad7863e8b1ff26434623c892f4d68b243bcbd1cd92d217461d57d3c0a727"
+      "bytes": 5146,
+      "sha256": "2828336122349b88acbd810b577c323ccf42ce48a6669d7ba770102a5aacb0ca"
     },
     "archive/README.md": {
       "bytes": 1000,
@@ -38,12 +38,12 @@
       "sha256": "546062b5e84fca74a03a7615c4dd53e87b83ce4254403c4d47c3b1842b0e2393"
     },
     "check_output.txt": {
-      "bytes": 2157,
-      "sha256": "6f3a71d120e4e12b135afee53482ea076b5bf6f5c59cd878eaf49210ae3e6a9f"
+      "bytes": 2160,
+      "sha256": "34ff9bba90a8be191f200499c66b5eeb3f485a2f1c6c6f13f2e91f2b67cf00bc"
     },
     "data/arb_certs.json": {
-      "bytes": 20808,
-      "sha256": "f4974e247d7f3e3bb0e9c878c5c6f830bfa1d3b17065e2b30a45c393c432b8bd"
+      "bytes": 21459,
+      "sha256": "06f87dd484c0ee51713730170247af82fea8e5707ae2869428775baa33cddc3f"
     },
     "data/archive_manifest.json": {
       "bytes": 2018,
@@ -54,32 +54,32 @@
       "sha256": "058b4ad5ac0d7427cbac1b1792d898857d0e6ffc09ba2e95dafd819535165c85"
     },
     "data/literature_audit.json": {
-      "bytes": 4705,
-      "sha256": "9a3797da79090e0481e83761b40f413b8919536223cf8a3cf979b95194ff5824"
+      "bytes": 5131,
+      "sha256": "0365e95d7056bad27534c63ba977cc9c256858aa0ead17a9ba82ae7cfea33657"
     },
     "log.md": {
-      "bytes": 4913,
-      "sha256": "3eb1bfa2987503a767f6c1ae6b87bdcca337a85c54bd1d5b734032af9d8c86cd"
+      "bytes": 7512,
+      "sha256": "253be49153b403fd3a61729c04cb2d222a819871a51e918216be3981d95915b3"
     },
     "proof.md": {
-      "bytes": 35764,
-      "sha256": "0b3aa663dec43bd285bc11c54837dd2ad4da9821a6ad4019f469706ea747ee15"
+      "bytes": 39708,
+      "sha256": "0e221a80755a06e9df7a0b40801d4ffa6c8b3f2aa9a6bcf14956f154b5664bcb"
     },
     "scripts/certify_arb.py": {
-      "bytes": 28673,
-      "sha256": "f5fcb7cdd65c32ff530aba43bc93154e4dcfa3d0ff3d2272610910fcc3b85164"
+      "bytes": 29885,
+      "sha256": "2b9d5729f63fe5839d1880fc02495eefc00e5f3206e01a105ca82270472a6987"
     },
     "scripts/verify_all.py": {
-      "bytes": 26886,
-      "sha256": "5ccd21b7a10297ca2f64007ab611e60aed62c922c79d682b82e83e03a85623d8"
+      "bytes": 30537,
+      "sha256": "91fa6723a407f76036fa2ee680b7d36ab872f68b328b8f6a8509c81cf2fd716c"
     },
     "solve_fixed.cpp.gz": {
       "bytes": 4926,
       "sha256": "4632d16476f78c2702f39edce5dde208473cc0791ee4502400668c287224f75f"
     },
     "trace/events.jsonl": {
-      "bytes": 3736,
-      "sha256": "8be143cac76584b8222033efd0419fa60ff12b908e99768e373dbfc05f258ff1"
+      "bytes": 5371,
+      "sha256": "9700eac1204e71915f76d175613e6d6daa455cd22cb35714207f873a41878d6f"
     },
     "verify.sh": {
       "bytes": 583,
@@ -131,24 +131,24 @@
     "thm2_chieff_cross_prob_exact_rational": "21569/55488",
     "thm2_mc_chieff_cross_08_frac": "0.38715",
     "thm2_mc_total": 40000,
-    "thm2_mc_width_rev_any_08_frac": "0.19065",
-    "thm2_mc_width_rev_at_cstar_08_frac": "0.15435",
-    "thm2_mc_width_rev_both_08_frac": "0.15593",
+    "thm2_mc_width_rev_any_08_frac": "0.18568",
+    "thm2_mc_width_rev_at_cstar_08_frac": "0.14620",
+    "thm2_mc_width_rev_both_08_frac": "0.14777",
     "thm2_pair_chieff_cross_08_count": 208286,
     "thm2_pair_chieff_cross_pos_count": 267182,
     "thm2_pair_ordered_total": 1046528,
     "thm2_pair_total": 523264,
-    "thm2_width_rev_any_08_count": 202667,
-    "thm2_width_rev_any_08_frac": "0.19366",
-    "thm2_width_rev_at_cstar_08_count": 165729,
-    "thm2_width_rev_both_08_count": 167313,
-    "thm2_width_rev_both_08_frac": "0.15987",
+    "thm2_width_rev_any_08_count": 197335,
+    "thm2_width_rev_any_08_frac": "0.18856",
+    "thm2_width_rev_at_cstar_08_count": 156757,
+    "thm2_width_rev_both_08_count": 158341,
+    "thm2_width_rev_both_08_frac": "0.15130",
     "thm2_width_rev_mixed_at_cstar_08_count": 1584,
     "thm2_witness_chi0_in_sampled_range": false,
     "thm3_NO3_neutral_exact_slope": "-1.30995138",
     "thm3_donnan_electroneutral": true,
-    "thm3_dw_eq10_flips_at_finite_phiC": 1,
     "thm3_gibbs_duhem_verified": true,
+    "thm3_homog_fh_sign_differs_from_eq10": 1,
     "thm3_lBS_298K_A": "7.00926790",
     "thm3_lysozyme_phiC_star_neutral": {
       "Br-": "0.859205",
@@ -157,7 +157,7 @@
       "NO3-": "0.812189"
     }
   },
-  "tamper_tests_rejected": "17/17",
+  "tamper_tests_rejected": "18/18",
   "title": "Predicting Hofmeister effects in aqueous protein solutions",
   "verification_command": "PYTHONDONTWRITEBYTECODE=1 bash verify.sh"
 }
